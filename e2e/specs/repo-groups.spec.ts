@@ -1,4 +1,9 @@
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, test } from '../fixtures'
+import { AddReposDialog } from '../pages/AddReposDialog'
 import { RepoGroups } from '../pages/RepoGroups'
 import { RepoOverview } from '../pages/RepoOverview'
 import { FixtureRepo } from '../support/fixtureRepo'
@@ -111,5 +116,45 @@ test('reopens on the same repo group after a relaunch', async ({ sillygit, repo,
     await reopened.tabs.expectActive(other.name)
   } finally {
     other.remove()
+  }
+})
+
+test('adds every repo in a folder of repos at once, into a new group', async ({ sillygit, repo, electronApp }) => {
+  const parent = mkdtempSync(join(tmpdir(), 'sillygit-e2e-many-'))
+  try {
+    const names = ['alpha', 'beta', 'gamma']
+    for (const name of names) execFileSync('git', ['init', '-q', join(parent, 'clients', name)])
+    execFileSync('git', ['init', '-q', join(parent, 'delta')])
+    mkdirSync(join(parent, 'notes'))
+
+    await sillygit.openRepository(repo.path)
+    // The picker returns the parent folder and the already-open repo together.
+    await electronApp.evaluate(({ dialog }, paths) => {
+      dialog.showOpenDialog = (() => Promise.resolve({ canceled: false, filePaths: paths })) as never
+    }, [parent, repo.path])
+    const groups = new RepoGroups(sillygit.page)
+    await groups.pill.click()
+    await groups.menu.getByRole('menuitem', { name: 'Add repositories…' }).click()
+
+    const dialog = new AddReposDialog(sillygit.page)
+    await expect(dialog.rows).toHaveCount(5)
+    // The open repo is listed but not ticked.
+    await expect(dialog.row(repo.name).getByRole('checkbox')).not.toBeChecked()
+    await dialog.row('delta').getByRole('checkbox').uncheck()
+    await dialog.chooseGroup('New group…', 'Clients')
+    await dialog.root.getByRole('checkbox', { name: 'Open them as tabs' }).check()
+    await expect(dialog.root.getByRole('button', { name: 'Add 3 repositories' })).toBeEnabled()
+    await dialog.add()
+
+    await groups.expectActive('Clients')
+    await sillygit.tabs.expectNames(names)
+    await sillygit.tabs.expectActive('alpha')
+
+    const overview = new RepoOverview(sillygit.page)
+    await overview.tab.click()
+    await expect(overview.group('Clients').getByTestId('repo-overview-row')).toHaveCount(3)
+    await expect(overview.row('delta')).toHaveCount(0)
+  } finally {
+    rmSync(parent, { recursive: true, force: true })
   }
 })

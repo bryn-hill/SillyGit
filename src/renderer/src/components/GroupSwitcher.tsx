@@ -14,6 +14,8 @@ interface Props {
   onCreate: (name: string) => Promise<string | null>
   /** Opens the Repositories page, where groups are edited. */
   onEdit: () => void
+  /** Picks folders and offers the repos in them to add, many at once. */
+  onAddRepos: () => void
 }
 
 function Caret(): JSX.Element {
@@ -31,7 +33,7 @@ const openCount = (n: number): string => `${n} open`
  * strip is showing (Work, Personal…) and opens a menu to switch group, make
  * one or edit them. Option+Cmd+1…9 and 0 do the same from the keyboard.
  */
-export default function GroupSwitcher({ groups, activeGroup, allTabs, onSwitch, onCreate, onEdit }: Props): JSX.Element {
+export default function GroupSwitcher({ groups, activeGroup, allTabs, onSwitch, onCreate, onEdit, onAddRepos }: Props): JSX.Element {
   const [menuAt, setMenuAt] = useState<{ left: number; top: number } | null>(null)
   // The new group's name while it's being typed, and why the last try failed.
   const [naming, setNaming] = useState<string | null>(null)
@@ -163,6 +165,16 @@ export default function GroupSwitcher({ groups, activeGroup, allTabs, onSwitch, 
                   )}
                 </form>
               )}
+              <button
+                role="menuitem"
+                className="group-menu-item group-menu-action"
+                onClick={() => {
+                  close()
+                  onAddRepos()
+                }}
+              >
+                {active ? `Add repositories to ${active.name}…` : 'Add repositories…'}
+              </button>
               <button
                 role="menuitem"
                 className="group-menu-item group-menu-action"

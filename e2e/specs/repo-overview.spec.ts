@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures'
 import { FixtureRepo } from '../support/fixtureRepo'
 import { RepoOverview } from '../pages/RepoOverview'
+import { AddReposDialog } from '../pages/AddReposDialog'
 
 test('lists repos with branch, ahead/behind and changes, in groups, and fetches them all', async ({
   sillygit,
@@ -27,7 +28,8 @@ test('lists repos with branch, ahead/behind and changes, in groups, and fetches 
     await electronApp.evaluate(({ dialog }, path) => {
       dialog.showOpenDialog = (() => Promise.resolve({ canceled: false, filePaths: [path] })) as never
     }, other.path)
-    await overview.root.getByRole('button', { name: '+ Add repo' }).click()
+    await overview.root.getByRole('button', { name: '+ Add repos' }).click()
+    await new AddReposDialog(sillygit.page).add()
 
     await expect(overview.rows).toHaveCount(2)
     await expect(overview.row(repo.name)).toContainText('2 changes')

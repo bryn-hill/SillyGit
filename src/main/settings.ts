@@ -335,9 +335,14 @@ export async function getWorkspaceRepos(): Promise<string[]> {
 }
 
 export async function addWorkspaceRepo(repoPath: string): Promise<string[]> {
+  return addWorkspaceRepos([repoPath])
+}
+
+/** Adds each of `repoPaths` the workspace doesn't list yet, in order. */
+export async function addWorkspaceRepos(repoPaths: string[]): Promise<string[]> {
   return updateSettings((current) => {
     const list = current.workspaceRepos ?? []
-    if (!list.includes(repoPath)) list.push(repoPath)
+    for (const repoPath of repoPaths) if (!list.includes(repoPath)) list.push(repoPath)
     return (current.workspaceRepos = list)
   })
 }
