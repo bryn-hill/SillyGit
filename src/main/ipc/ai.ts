@@ -5,6 +5,8 @@ import * as quickActions from '../quickActions'
 import * as diffSplit from '../../shared/diffSplit'
 import type { CommitSplitProposal, SplitGroupProposal } from '../../shared/types'
 import { wrap } from './wrap'
+import { fileAtHead } from '../prReview'
+import type { PrAiReviewInput } from '../../shared/prAiReview'
 
 const MAX_REVIEW_CONTEXT_FILES = 20
 
@@ -52,6 +54,23 @@ export function registerAiHandlers(): void {
       const diff = await git.getCommitFileDiff(repoPath, hash, path)
       const fileContexts = await fetchReviewFileContexts(repoPath, hash, [{ path, status: 'M' }])
       return ai.reviewFile(path, diff, fileContexts)
+    })
+  )
+
+  // Suggested line comments for a pull request; the reviewer decides what goes out.
+  ipcMain.handle('ai:review-pull-request', (_e, repoPath: string, input: PrAiReviewInput) =>
+    wrap(async () => {
+      const changed = input.files.filter((f) => f.status !== 'removed' && f.status !== 'added').slice(0, MAX_REVIEW_CONTEXT_FILES)
+      const contexts = (
+        await Promise.all(
+          changed.map((f) =>
+            fileAtHead(repoPath, f.path, input.headSha)
+              .then((content) => (content.includes('\u0000') ? null : { path: f.path, content }))
+              .catch(() => null)
+          )
+        )
+      ).filter((c): c is ai.FileContext => c !== null)
+      return ai.reviewPullRequest(input, contexts)
     })
   )
 

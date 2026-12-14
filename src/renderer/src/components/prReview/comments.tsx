@@ -1,5 +1,6 @@
 import { useState, type JSX } from 'react'
 import type { DraftReviewComment, PrReviewThread } from '../../../../shared/prReview'
+import type { PrAiSuggestion } from '../../../../shared/prAiReview'
 import { timeAgo } from '../../lib/timeAgo'
 import Avatar from '../Avatar'
 import RichText from '../RichText'
@@ -195,6 +196,65 @@ export function DraftView({
         </button>
       </div>
       <RichText className="pr-body-text" markdown={draft.body} />
+    </div>
+  )
+}
+
+const SEVERITY_TEXT: Record<PrAiSuggestion['severity'], string> = {
+  high: 'High',
+  medium: 'Medium',
+  low: 'Low',
+  info: 'Note'
+}
+
+/** A comment the AI review suggests: nothing is sent until it's accepted and the review goes out. */
+export function SuggestionView({
+  suggestion,
+  acceptLabel = 'Accept',
+  onAccept,
+  onDismiss
+}: {
+  suggestion: PrAiSuggestion
+  acceptLabel?: string
+  onAccept: (body: string) => void
+  onDismiss: () => void
+}): JSX.Element {
+  const [editing, setEditing] = useState(false)
+  return (
+    <div className="pr-thread pr-suggestion" data-testid="pr-ai-suggestion">
+      <div className="pr-thread-head">
+        <span className="pr-tag pr-tag-ai">✨ Suggested</span>
+        <span className={`pr-tag pr-severity-${suggestion.severity}`}>{SEVERITY_TEXT[suggestion.severity]}</span>
+        <span className="pr-thread-spacer" />
+        {!editing && (
+          <>
+            <button className="pr-verdict pr-suggestion-accept" onClick={() => onAccept(suggestion.body)}>
+              {acceptLabel}
+            </button>
+            <button className="subtle" onClick={() => setEditing(true)}>
+              Edit
+            </button>
+            <button className="subtle" onClick={onDismiss}>
+              Dismiss
+            </button>
+          </>
+        )}
+      </div>
+      {editing ? (
+        <CommentBox
+          placeholder="Edit the suggestion"
+          submitLabel={acceptLabel}
+          initial={suggestion.body}
+          autoFocus
+          onSubmit={(body) => {
+            onAccept(body)
+            return true
+          }}
+          onCancel={() => setEditing(false)}
+        />
+      ) : (
+        <RichText className="pr-body-text" markdown={suggestion.body} />
+      )}
     </div>
   )
 }

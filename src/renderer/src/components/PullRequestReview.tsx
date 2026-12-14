@@ -15,7 +15,8 @@ import { stepRow } from '../lib/fileListNav'
 import { timeAgo } from '../lib/timeAgo'
 import Avatar from './Avatar'
 import FileDiff, { type Composer } from './prReview/FileDiff'
-import { Body, CommentBox, CommentView } from './prReview/comments'
+import { Body, CommentBox, CommentView, SuggestionView } from './prReview/comments'
+import type { PrAiReview, PrAiSuggestion } from '../../../shared/prAiReview'
 import RichText from './RichText'
 
 interface Props {
@@ -31,7 +32,7 @@ interface Props {
 type Tab = 'conversation' | 'files'
 
 // Unsent line comments and the review summary outlive leaving the screen (until the app quits).
-const draftsByPr = new Map<string, { comments: DraftReviewComment[]; body: string }>()
+const draftsByPr = new Map<string, { comments: DraftReviewComment[]; body: string; ai: PrAiReview | null }>()
 
 const VERDICT_ICON: Record<ReviewEvent, string> = { COMMENT: '', APPROVE: '✓', REQUEST_CHANGES: '✎', REJECT: '✕' }
 
@@ -69,6 +70,9 @@ export default function PullRequestReview({ repoPath, number, title, onCheckout,
   const [composer, setComposer] = useState<Composer | null>(null)
   const [drafts, setDrafts] = useState<DraftReviewComment[]>(saved?.comments ?? [])
   const [reviewBody, setReviewBody] = useState(saved?.body ?? '')
+  // The AI review's suggestions still waiting for Accept or Dismiss.
+  const [aiReview, setAiReview] = useState<PrAiReview | null>(saved?.ai ?? null)
+  const [aiRunning, setAiRunning] = useState(false)
   // You can only comment on your own pull request.
   const isOwn = !!detail && detail.author === detail.viewer
   const [submitting, setSubmitting] = useState<ReviewEvent | null>(null)
@@ -76,8 +80,8 @@ export default function PullRequestReview({ repoPath, number, title, onCheckout,
   const summaryRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
-    draftsByPr.set(key, { comments: drafts, body: reviewBody })
-  }, [key, drafts, reviewBody])
+    draftsByPr.set(key, { comments: drafts, body: reviewBody, ai: aiReview })
+  }, [key, drafts, reviewBody, aiReview])
 
   const showDetail = (res: Awaited<ReturnType<typeof window.api.prGetDetail>>): void => {
     setLoading(false)
@@ -193,6 +197,57 @@ export default function PullRequestReview({ repoPath, number, title, onCheckout,
     else diff.scrollBy({ top: move })
   }
 
+  const suggestions = aiReview?.suggestions ?? []
+  const lineSuggestions = suggestions.filter((x) => x.path)
+  const generalSuggestions = suggestions.filter((x) => !x.path)
+
+  /** Asks Claude for suggested comments; they stay here until accepted or dismissed. */
+  const runAiReview = async (): Promise<void> => {
+    if (!detail || aiRunning) return
+    setAiRunning(true)
+    setActionError(null)
+    const res = await window.api.aiReviewPullRequest(repoPath, {
+      title: detail.title,
+      body: detail.body,
+      headSha: detail.headSha,
+      files: detail.files.map((f) => ({ path: f.path, status: f.status, patch: f.patch }))
+    })
+    setAiRunning(false)
+    if (!res.ok) {
+      setActionError(`AI review failed: ${res.error}`)
+      return
+    }
+    setAiReview(res.data)
+    const onLines = res.data.suggestions.filter((x) => x.path).length
+    setNotice(
+      res.data.suggestions.length
+        ? `AI review suggested ${res.data.suggestions.length} comment${res.data.suggestions.length > 1 ? 's' : ''}${onLines ? `, ${onLines} on lines in Files changed` : ''}. Nothing is sent until you accept them and send your review.`
+        : 'AI review found nothing to comment on.'
+    )
+  }
+
+  const dropSuggestion = (id: string): void =>
+    setAiReview((r) => (r ? { ...r, suggestions: r.suggestions.filter((x) => x.id !== id) } : r))
+
+  /** A line suggestion becomes a pending draft, sent with the review like any other. */
+  const acceptSuggestion = (x: PrAiSuggestion, body: string): void => {
+    if (x.path && x.line != null && x.side) {
+      const { path, line, side } = x
+      setDrafts((d) => [...d, { id: `draft-${Date.now()}-${d.length}`, path, line, side, body }])
+    } else setReviewBody((b) => (b.trim() ? `${b.trimEnd()}\n\n${body}` : body))
+    setHint(null)
+    dropSuggestion(x.id)
+  }
+
+  const acceptAllLineSuggestions = (): void => {
+    setDrafts((d) => [
+      ...d,
+      ...lineSuggestions.map((x, i) => ({ id: `draft-${Date.now()}-${d.length + i}`, path: x.path!, line: x.line!, side: x.side!, body: x.body }))
+    ])
+    setHint(null)
+    setAiReview((r) => (r ? { ...r, suggestions: r.suggestions.filter((x) => !x.path) } : r))
+  }
+
   const commentCount = (path: string): number =>
     (detail?.threads.filter((t) => t.path === path).length ?? 0) + drafts.filter((d) => d.path === path).length
 
@@ -247,6 +302,14 @@ export default function PullRequestReview({ repoPath, number, title, onCheckout,
             {detail.isDraft ? 'Draft' : detail.state.charAt(0) + detail.state.slice(1).toLowerCase()}
           </span>
         )}
+        <button
+          className="subtle pr-ai-button"
+          disabled={!detail || aiRunning}
+          onClick={() => void runAiReview()}
+          title="Claude reads the changes and suggests line comments for you to accept, edit or dismiss. Nothing is posted until you send your review."
+        >
+          {aiRunning ? '✨ Reviewing…' : aiReview ? '✨ AI review again' : '✨ AI review'}
+        </button>
         <button
           className="subtle"
           disabled={checkingOut}
@@ -308,6 +371,39 @@ export default function PullRequestReview({ repoPath, number, title, onCheckout,
                 <CommentView author={detail.author} createdAt={detail.createdAt} body={''} />
                 <Body text={detail.body} html={detail.bodyHtml} />
               </div>
+
+              {aiReview && (
+                <div className="pr-card pr-ai-card" data-testid="pr-ai-review">
+                  <div className="pr-comment-head">
+                    <span className="pr-tag pr-tag-ai">✨ AI review</span>
+                    {aiReview.summary && <span className="pr-ai-summary">{aiReview.summary}</span>}
+                    <span className="pr-thread-spacer" />
+                    <button className="link-button" onClick={() => setAiReview(null)}>
+                      Dismiss all
+                    </button>
+                  </div>
+                  {lineSuggestions.length > 0 && (
+                    <div className="pr-ai-lines">
+                      <button className="link-button" onClick={() => setTab('files')}>
+                        {lineSuggestions.length} suggested line comment{lineSuggestions.length > 1 ? 's' : ''} in Files changed
+                      </button>
+                      <button className="pr-verdict pr-suggestion-accept" onClick={acceptAllLineSuggestions}>
+                        Accept all {lineSuggestions.length}
+                      </button>
+                    </div>
+                  )}
+                  {generalSuggestions.map((x) => (
+                    <SuggestionView
+                      key={x.id}
+                      suggestion={x}
+                      acceptLabel="Add to summary"
+                      onAccept={(body) => acceptSuggestion(x, body)}
+                      onDismiss={() => dropSuggestion(x.id)}
+                    />
+                  ))}
+                  {suggestions.length === 0 && <div className="pr-body-empty">No suggestions left.</div>}
+                </div>
+              )}
 
               <div className="pr-card" data-testid="pr-checks">
                 <div className={`pr-checks-summary pr-check-${checks!.state}`}>
@@ -376,6 +472,7 @@ export default function PullRequestReview({ repoPath, number, title, onCheckout,
               >
                 {files.map((f, i) => {
                   const count = commentCount(f.path)
+                  const suggested = lineSuggestions.filter((x) => x.path === f.path).length
                   return (
                     <div
                       key={f.path}
@@ -393,6 +490,11 @@ export default function PullRequestReview({ repoPath, number, title, onCheckout,
                     >
                       <span className={`pr-file-status pr-file-${f.status}`}>{f.status.charAt(0).toUpperCase()}</span>
                       <span className="pr-file-name">{f.path}</span>
+                      {suggested > 0 && (
+                        <span className="pr-file-comments pr-file-suggested" title={`${suggested} AI suggestion${suggested > 1 ? 's' : ''}`}>
+                          ✨{suggested}
+                        </span>
+                      )}
                       {count > 0 && <span className="pr-file-comments">{count}</span>}
                     </div>
                   )
@@ -406,6 +508,9 @@ export default function PullRequestReview({ repoPath, number, title, onCheckout,
                     file={currentFile}
                     threads={detail.threads}
                     drafts={drafts}
+                    suggestions={lineSuggestions}
+                    onAcceptSuggestion={acceptSuggestion}
+                    onDismissSuggestion={(x) => dropSuggestion(x.id)}
                     composer={composer}
                     onStartComment={startComment}
                     onAddDraft={addDraft}

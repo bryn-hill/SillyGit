@@ -451,6 +451,57 @@ button.pr-add-comment:focus-visible {
   color: var(--text-dim);
 }
 
+.pr-tag-ai {
+  border-color: var(--purple);
+  color: var(--purple);
+}
+
+.pr-severity-high {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+.pr-severity-medium {
+  border-color: var(--orange);
+  color: var(--orange);
+}
+
+.pr-suggestion {
+  border-color: color-mix(in srgb, var(--purple) 60%, var(--border));
+  background: color-mix(in srgb, var(--purple) 7%, var(--bg-elevated));
+}
+
+.pr-suggestion .pr-thread-head {
+  margin-bottom: 4px;
+}
+
+button.pr-suggestion-accept {
+  padding: 3px 12px;
+  font-size: 12px;
+  background: var(--purple);
+  border-color: var(--purple);
+  color: var(--accent-ink);
+}
+
+.pr-ai-card {
+  border-color: color-mix(in srgb, var(--purple) 60%, var(--border));
+}
+
+.pr-ai-summary {
+  font-size: 12.5px;
+}
+
+.pr-ai-lines {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0;
+}
+
+.pr-file-suggested {
+  color: var(--purple);
+}
+
 .pr-tag-pending {
   border-color: var(--yellow);
   color: var(--yellow);

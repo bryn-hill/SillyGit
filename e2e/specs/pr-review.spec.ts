@@ -267,3 +267,59 @@ test('the changed files list moves with the arrow keys and the diff has the full
   await pr.diff.getByRole('button', { name: 'File View' }).click()
   await expect(pr.diff).toContainText('export function login(user: string) {}')
 })
+
+test('AI review suggests comments that are accepted, edited or dismissed before the review goes out', async ({ sillygit, electronApp }) => {
+  test.slow()
+  await recordIpc(electronApp, 'ai:review-pull-request')
+  await electronApp.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('ai:review-pull-request')
+    ipcMain.handle('ai:review-pull-request', () => ({
+      ok: true,
+      data: {
+        summary: 'Login works but errors are swallowed.',
+        suggestions: [
+          { id: 'a1', path: 'src/login.ts', line: 3, side: 'RIGHT', severity: 'high', body: 'Handle a failed `api.post`.' },
+          { id: 'a2', path: 'src/login.ts', line: 5, side: 'RIGHT', severity: 'low', body: 'Name the unit: `TIMEOUT_MS`.' },
+          { id: 'a3', path: 'src/login.ts', line: 2, side: 'LEFT', severity: 'info', body: 'Was the old export used elsewhere?' },
+          { id: 'a4', severity: 'medium', body: 'Add a test for the login call.' }
+        ]
+      }
+    }))
+  })
+  await sillygit.tabs.launchpad.click()
+  await sillygit.page.getByRole('button', { name: 'Review', exact: true }).click()
+  const pr = sillygit.pullRequest
+  await pr.root.getByRole('button', { name: '✨ AI review' }).click()
+
+  const card = pr.root.getByTestId('pr-ai-review')
+  await expect(card).toContainText('Login works but errors are swallowed.')
+  await expect(card).toContainText('3 suggested line comments in Files changed')
+  await card.getByRole('button', { name: 'Add to summary' }).click()
+  await expect(pr.summary).toHaveValue('Add a test for the login call.')
+
+  await pr.filesTab.click()
+  await expect(pr.file('src/login.ts')).toContainText('✨3')
+  const suggestions = pr.root.getByTestId('pr-ai-suggestion')
+  await expect(suggestions).toHaveCount(3)
+  // Dismiss the removed-line one, edit one, accept the other.
+  await suggestions.filter({ hasText: 'Was the old export' }).getByRole('button', { name: 'Dismiss' }).click()
+  await suggestions.filter({ hasText: 'TIMEOUT_MS' }).getByRole('button', { name: 'Edit' }).click()
+  const editing = suggestions.filter({ has: sillygit.page.getByPlaceholder('Edit the suggestion') })
+  await editing.getByRole('textbox').fill('Call it `TIMEOUT_MS`, please.')
+  await editing.getByRole('button', { name: 'Accept', exact: true }).click()
+  await suggestions.filter({ hasText: 'Handle a failed' }).getByRole('button', { name: 'Accept', exact: true }).click()
+  await expect(suggestions).toHaveCount(0)
+  await expect(pr.drafts).toHaveCount(2)
+
+  await pr.verdict('Request changes').click()
+  await expect(pr.banner).toContainText('Review sent: Request changes with 2 line comments.')
+  const [[, , input]] = await recorded(electronApp, 'pr:submit-review')
+  expect(input).toMatchObject({
+    event: 'REQUEST_CHANGES',
+    body: 'Add a test for the login call.',
+    comments: [
+      { path: 'src/login.ts', side: 'RIGHT', line: 5, body: 'Call it `TIMEOUT_MS`, please.' },
+      { path: 'src/login.ts', side: 'RIGHT', line: 3, body: 'Handle a failed `api.post`.' }
+    ]
+  })
+})

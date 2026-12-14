@@ -11,7 +11,8 @@ import { DiffLayoutContext } from '../../lib/diffLayout'
 import { renderLineHtml } from '../../lib/diffLineHtml'
 import { languageForPath } from '../../lib/highlight'
 import { FileViewPane } from '../FileDiffViewer'
-import { CommentBox, DraftView, ThreadView } from './comments'
+import { CommentBox, DraftView, SuggestionView, ThreadView } from './comments'
+import type { PrAiSuggestion } from '../../../../shared/prAiReview'
 
 // A pull request file's diff with the main diff viewer's tools (unified or
 // side by side, the whole file, change navigation, whitespace and wrapping)
@@ -35,6 +36,10 @@ interface Props {
   file: PrFile
   threads: PrReviewThread[]
   drafts: DraftReviewComment[]
+  /** The AI review's suggested comments still waiting for a decision. */
+  suggestions: PrAiSuggestion[]
+  onAcceptSuggestion: (suggestion: PrAiSuggestion, body: string) => void
+  onDismissSuggestion: (suggestion: PrAiSuggestion) => void
   composer: Composer | null
   onStartComment: (anchor: Composer, extend: boolean) => void
   onAddDraft: (body: string) => void
@@ -48,6 +53,7 @@ interface Props {
 export default function FileDiff(props: Props): JSX.Element {
   const { repoPath, headSha, file, threads, drafts, composer, onStartComment } = props
   const { onAddDraft, onCancelComment, onEditDraft, onDeleteDraft, onReply, onResolve } = props
+  const { suggestions, onAcceptSuggestion, onDismissSuggestion } = props
   const lang = languageForPath(file.path)
   const { layout, setLayout } = useContext(DiffLayoutContext)
   const [mode, setMode] = useState<'diff' | 'file'>('diff')
@@ -109,11 +115,20 @@ export default function FileDiff(props: Props): JSX.Element {
     if (line.type === 'context') here.push(...(byLine.get(`LEFT:${line.oldLine}`) ?? []))
     const pending = drafts.filter((d) => d.path === file.path && d.side === anchor.side && d.line === anchor.line)
     const composing = composer?.path === file.path && composer.side === anchor.side && composer.line === anchor.line
-    if (here.length === 0 && pending.length === 0 && !composing) return null
+    const suggested = suggestions.filter((x) => x.path === file.path && x.side === anchor.side && x.line === anchor.line)
+    if (here.length === 0 && pending.length === 0 && suggested.length === 0 && !composing) return null
     return (
       <div className="pr-inline" key={`${anchor.side}:${anchor.line}`}>
         {here.map((t) => (
           <ThreadView key={t.id} thread={t} {...threadProps} />
+        ))}
+        {suggested.map((x) => (
+          <SuggestionView
+            key={x.id}
+            suggestion={x}
+            onAccept={(body) => onAcceptSuggestion(x, body)}
+            onDismiss={() => onDismissSuggestion(x)}
+          />
         ))}
         {pending.map((d) => (
           <DraftView key={d.id} draft={d} onEdit={(body) => onEditDraft(d.id, body)} onDelete={() => onDeleteDraft(d.id)} />

@@ -654,6 +654,11 @@ const api = {
   /** An image from a pull request body or comment, as a data: URL (null when it can't be fetched). */
   prFileAtHead: (repoPath: string, path: string, headSha: string): Wrapped<string> =>
     ipcRenderer.invoke('pr:file-at-head', repoPath, path, headSha),
+  /** Claude's suggested line comments for a pull request (nothing is posted). */
+  aiReviewPullRequest: (
+    repoPath: string,
+    input: import('../shared/prAiReview').PrAiReviewInput
+  ): Wrapped<import('../shared/prAiReview').PrAiReview> => ipcRenderer.invoke('ai:review-pull-request', repoPath, input),
   prImage: (url: string): Wrapped<string | null> => ipcRenderer.invoke('pr:image', url),
   prAddComment: (repoPath: string, number: number, body: string): Wrapped<void> =>
     ipcRenderer.invoke('pr:add-comment', repoPath, number, body),
