@@ -19,6 +19,24 @@ test.describe('tags, worktrees and submodules in the side bar', () => {
     expect(repo.git('tag')).toBe('')
   })
 
+  test('shows the newest 10 tags until asked for more, and every match when filtered', async ({ sillygit, repo }) => {
+    for (let i = 1; i <= 13; i++) repo.git('tag', `t${String(i).padStart(2, '0')}`)
+    await sillygit.openRepository(repo.path)
+    const page = sillygit.page
+
+    const tags = page.getByRole('list', { name: 'Tags' })
+    const rows = tags.getByRole('button', { name: /^t\d\d$/ })
+    await expect(rows).toHaveCount(10)
+    await tags.getByRole('button', { name: 'Show 3 more' }).click()
+    await expect(rows).toHaveCount(13)
+    await tags.getByRole('button', { name: 'Show fewer' }).click()
+    await expect(rows).toHaveCount(10)
+
+    await page.getByPlaceholder('Filter branches').fill('t')
+    await expect(rows).toHaveCount(13)
+    await expect(tags.getByRole('button', { name: /Show \d+ more/ })).toHaveCount(0)
+  })
+
   test('lists linked worktrees and removes one', async ({ sillygit, repo }) => {
     const linked = join(repo.path, '..', `${basename(repo.path)}-feature`)
     repo.git('worktree', 'add', '-q', '-b', 'feature', linked)

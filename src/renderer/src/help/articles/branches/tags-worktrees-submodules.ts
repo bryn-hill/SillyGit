@@ -9,7 +9,7 @@ const article: HelpArticle = {
   related: ['graph/commit-details', 'branches/branch-menu'],
   body: `## Tags
 
-Right-click a commit and choose **Create tag here…** or **Create annotated tag here…** (with a message). Tags appear as pills in the graph and under **TAGS** in the sidebar, where you can right-click them to check out, **Push <tag> to remote**, copy the name or delete them (here, or here and on the remote).
+Right-click a commit and choose **Create tag here…** or **Create annotated tag here…** (with a message). Tags appear as pills in the graph and under **TAGS** in the sidebar, where you can right-click them to check out, **Push <tag> to remote**, copy the name or delete them (here, or here and on the remote). The sidebar lists the 10 newest tags; click **Show N more** for the rest, or type in the filter box to search all of them.
 
 ## Worktrees
 

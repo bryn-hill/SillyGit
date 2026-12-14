@@ -54,6 +54,9 @@ const SUBMODULE_NOTE: Record<SubmoduleInfo['state'], string | null> = {
   conflict: 'conflict'
 }
 
+/** Tags shown before a "Show more" row; git lists them newest first. */
+export const TAG_LIMIT = 10
+
 function folderName(path: string): string {
   return path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? path
 }
@@ -90,6 +93,8 @@ export default function SidebarLists({ repoPath, refreshKey, remotes, filter, co
   // Cached per repo, so switching back to a tab shows its lists at once.
   const shown = useCached<Lists | null>(cacheKey('sidebar-lists', repoPath), null)
   const [menu, setMenu] = useState<{ x: number; y: number; sections: ContextMenuItem[][] } | null>(null)
+  // Which repo has its full tag list open, so another tab starts capped again.
+  const [allTagsFor, setAllTagsFor] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -112,6 +117,9 @@ export default function SidebarLists({ repoPath, refreshKey, remotes, filter, co
   const hasRemotes = remotes.length > 0
   const shownRemotes = remotes.filter((r) => r.name.toLowerCase().includes(needle))
   const tags = (shown?.tags ?? []).filter((t) => t.name.toLowerCase().includes(needle))
+  // A filter shows every match; otherwise only the newest few until asked for more.
+  const tagsCapped = !filter && allTagsFor !== repoPath && tags.length > TAG_LIMIT
+  const visibleTags = tagsCapped ? tags.slice(0, TAG_LIMIT) : tags
   const worktrees = shown?.worktrees ?? []
   const submodules = shown?.submodules ?? []
 
@@ -227,7 +235,7 @@ export default function SidebarLists({ repoPath, refreshKey, remotes, filter, co
       {!collapsed.has('tag-root') && (
         <ul className="side-list" aria-label="Tags">
           {tags.length === 0 && <li className="stash-empty">{filter ? 'No matching tags' : 'No tags'}</li>}
-          {tags.map((tag) => (
+          {visibleTags.map((tag) => (
             <li
               key={tag.name}
               className="tree-row side-list-row"
@@ -242,6 +250,22 @@ export default function SidebarLists({ repoPath, refreshKey, remotes, filter, co
               <span className="side-list-name">{tag.name}</span>
             </li>
           ))}
+          {tagsCapped && (
+            <li className="tree-row side-list-row side-list-add" data-testid="tags-show-more" {...pressable(() => setAllTagsFor(repoPath))}>
+              <span className="side-list-icon" aria-hidden="true">
+                ⋯
+              </span>
+              <span className="side-list-name">Show {tags.length - TAG_LIMIT} more</span>
+            </li>
+          )}
+          {!filter && allTagsFor === repoPath && tags.length > TAG_LIMIT && (
+            <li className="tree-row side-list-row side-list-add" data-testid="tags-show-fewer" {...pressable(() => setAllTagsFor(null))}>
+              <span className="side-list-icon" aria-hidden="true">
+                ⋯
+              </span>
+              <span className="side-list-name">Show fewer</span>
+            </li>
+          )}
         </ul>
       )}
 
