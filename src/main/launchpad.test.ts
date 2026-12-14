@@ -83,10 +83,15 @@ const pr = (number: number, extra: Partial<GhStylePullRequest> = {}): GhStylePul
 
 const ghError = (stderr: string, code?: string): Error => Object.assign(new Error('Command failed'), { stderr, code })
 
-/** Answers gh like a signed-in user "ada", with `authored` and `requested` PRs for every repo. */
-function ghAnswers(authored: GhStylePullRequest[], requested: GhStylePullRequest[] = []): void {
+/** Answers gh like a signed-in user "ada", with `authored`, `requested` and `others` PRs for every repo. */
+function ghAnswers(
+  authored: GhStylePullRequest[],
+  requested: GhStylePullRequest[] = [],
+  others: GhStylePullRequest[] = []
+): void {
   fake.gh = async (_cwd, args) => {
     if (args[0] === 'api') return 'ada\n'
+    if (args.includes('-author:@me -review-requested:@me')) return JSON.stringify(others)
     if (args.includes('@me') && args.includes('--author')) return JSON.stringify(authored)
     if (args.includes('review-requested:@me')) return JSON.stringify(requested)
     if (args[0] === 'pr' && args[1] === 'merge') return ''
@@ -160,6 +165,17 @@ describe('buckets', () => {
 })
 
 describe('getLaunchpadData through gh', () => {
+  it('shows everyone else’s open pull requests under Other, once each', async () => {
+    const grace = { author: { login: 'grace' } }
+    ghAnswers([pr(1)], [pr(2, grace)], [pr(2, grace), pr(3, { ...grace, isDraft: true }), pr(1)])
+    const data = await getLaunchpadData(['/repos/app'])
+    expect(data.pullRequests.map((p) => [p.number, p.bucket, p.isMine])).toEqual([
+      [2, 'needsMyReview', false],
+      [1, 'waitingForReview', true],
+      [3, 'other', false]
+    ])
+  })
+
   it('is connected with nothing to show for no repos', async () => {
     expect(await getLaunchpadData([])).toEqual({ connected: true, pullRequests: [], issues: [] })
   })

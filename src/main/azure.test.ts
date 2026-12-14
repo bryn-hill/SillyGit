@@ -189,19 +189,31 @@ describe('Launchpad', () => {
     expect(azureBucket(pr(1, { reviewers: [reviewer(10, 'me-id')] }), 'me-id', true)).toBe('unassignedReviewers')
   })
 
-  it('lists the user’s own pull requests and the ones they review, once each', async () => {
+  it('lists every open pull request: mine, the ones I review, then everyone else’s', async () => {
+    const bob = { id: 'bob', displayName: 'Bob' }
     fakeFetch(
       me,
-      on('GET', /pullrequests\?.*creatorId=me-id/, { value: [pr(1, { reviewers: [{ id: 'bob', displayName: 'Bob', vote: 10 }] })] }),
-      on('GET', /pullrequests\?.*reviewerId=me-id/, {
-        value: [pr(1), pr(2, { createdBy: { id: 'bob', displayName: 'Bob' }, sourceRefName: 'refs/heads/fix/x' })]
+      on('GET', /pullrequests\?/, {
+        value: [
+          pr(3, { createdBy: { id: 'cy', displayName: 'Cy' }, reviewers: [{ ...bob, vote: 0 }] }),
+          pr(1, { reviewers: [{ ...bob, vote: 10 }] }),
+          pr(2, {
+            createdBy: bob,
+            sourceRefName: 'refs/heads/fix/x',
+            reviewers: [{ id: 'me-id', displayName: 'Ada', vote: 0 }]
+          })
+        ]
       })
     )
     const list = await azureLaunchpad(access(), '/repos/site')
     expect(list.map((p) => [p.number, p.bucket, p.isMine, p.author, p.headRefName])).toEqual([
       [1, 'readyToMerge', true, 'Ada', 'feature'],
-      [2, 'needsMyReview', false, 'Bob', 'fix/x']
+      [2, 'needsMyReview', false, 'Bob', 'fix/x'],
+      [3, 'other', false, 'Cy', 'feature']
     ])
+    // One call for all active pull requests, not filtered to the user.
+    expect(calls.filter((c) => c.url.includes('pullrequests?'))).toHaveLength(1)
+    expect(calls[1].url).not.toMatch(/creatorId|reviewerId/)
     expect(list[0]).toMatchObject({
       url: 'https://dev.azure.com/contoso/Web%20Site/_git/site/pullrequest/1',
       provider: 'azure',

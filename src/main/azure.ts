@@ -310,18 +310,21 @@ function toLaunchpad(
   }
 }
 
-/** The user's own open pull requests and the ones they're a reviewer on, for Launchpad. */
+/**
+ * Every open pull request in the repo, for Launchpad: the user's own and the
+ * ones they're a reviewer on sorted into buckets, everyone else's under Other.
+ */
 export async function azureLaunchpad(access: AzureAccess, repoPath: string): Promise<LaunchpadPullRequest[]> {
   const me = await azureUser(access).catch((err: unknown) => explainAzureError(access, err))
-  const [authored, reviewing] = await Promise.all([
-    listPullRequests(access, { 'searchCriteria.creatorId': me.id }),
-    listPullRequests(access, { 'searchCriteria.reviewerId': me.id })
-  ])
-  const theirs = reviewing.filter((pr) => pr.createdBy.id !== me.id)
-  return [
-    ...authored.map((pr) => toLaunchpad(pr, access, me.id, true, repoPath)),
-    ...theirs.map((pr) => toLaunchpad(pr, access, me.id, false, repoPath))
-  ].sort((a, b) => LAUNCHPAD_BUCKET_ORDER.indexOf(a.bucket) - LAUNCHPAD_BUCKET_ORDER.indexOf(b.bucket))
+  const active = await listPullRequests(access, {})
+  return active
+    .map((pr) => {
+      if (pr.createdBy.id === me.id) return toLaunchpad(pr, access, me.id, true, repoPath)
+      const item = toLaunchpad(pr, access, me.id, false, repoPath)
+      const reviewing = (pr.reviewers ?? []).some((r) => r.id === me.id)
+      return reviewing ? item : { ...item, bucket: 'other' as const }
+    })
+    .sort((a, b) => LAUNCHPAD_BUCKET_ORDER.indexOf(a.bucket) - LAUNCHPAD_BUCKET_ORDER.indexOf(b.bucket))
 }
 
 /** Open pull requests, for the branch menu. */

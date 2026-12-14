@@ -15,6 +15,9 @@ export const LAUNCHPAD_BUCKET_ORDER: LaunchpadBucketId[] = [
   'other'
 ]
 
+/** GitHub search for open pull requests that are neither the user's nor waiting on their review: Launchpad's "Other" group. */
+export const OTHERS_SEARCH = '-author:@me -review-requested:@me'
+
 export const LAUNCHPAD_BUCKET_LABELS: Record<LaunchpadBucketId, string> = {
   readyToMerge: 'Ready to merge',
   needsMyReview: 'Needs my review',
@@ -25,7 +28,7 @@ export const LAUNCHPAD_BUCKET_LABELS: Record<LaunchpadBucketId, string> = {
   reviewerCommented: 'Reviewer commented',
   waitingForReview: 'Waiting for review',
   draft: 'Draft',
-  other: 'Other'
+  other: 'Other open pull requests'
 }
 
 export const LAUNCHPAD_BUCKET_COLOR_VAR: Record<LaunchpadBucketId, string> = {

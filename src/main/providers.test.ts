@@ -156,10 +156,10 @@ describe('GitHub API', () => {
     })
   })
 
-  it('asks for the repo’s authored and review-requested pull requests in one query', async () => {
+  it('asks for the repo’s authored, review-requested and other open pull requests in one query', async () => {
     fakeFetch((c) =>
       c.url === 'https://api.github.com/graphql'
-        ? json({ data: { authored: { nodes: [graphqlPr, {}] }, requested: { nodes: [] } } })
+        ? json({ data: { authored: { nodes: [graphqlPr, {}] }, requested: { nodes: [] }, others: { nodes: [] } } })
         : undefined
     )
     const result = await launchpadPullRequests(creds, repo)
@@ -167,6 +167,7 @@ describe('GitHub API', () => {
     const vars = JSON.parse(calls[0].body!).variables
     expect(vars.authored).toBe('repo:bryn-hill/sillygit is:pr is:open author:@me')
     expect(vars.requested).toBe('repo:bryn-hill/sillygit is:pr is:open review-requested:@me')
+    expect(vars.others).toBe('repo:bryn-hill/sillygit is:pr is:open -author:@me -review-requested:@me')
   })
 
   it('finds avatars of the users behind commits', async () => {
