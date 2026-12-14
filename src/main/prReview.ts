@@ -1,6 +1,7 @@
 import * as azure from './azure'
 import { transportFor, type GithubTransport } from './githubTransport'
 import { azureAccess } from './hosting'
+import { getFileAtRef } from './git/history'
 import type {
   PrCheck,
   PrCheckState,
@@ -281,4 +282,25 @@ export async function getPullRequestHead(repoPath: string, number: number): Prom
     headRepo: pr.head.repo ? repo(pr.head.repo) : null,
     headRefName: pr.head.ref
   }
+}
+
+/**
+ * A changed file as it is at the pull request's head, for the review screen's
+ * File View: from the clone when it has the commit, otherwise (GitHub) from the API.
+ */
+export async function fileAtHead(repoPath: string, path: string, headSha: string): Promise<string> {
+  try {
+    return await getFileAtRef(repoPath, headSha, path)
+  } catch {
+    // Not fetched yet; ask the host.
+  }
+  const az = await azureAccess(repoPath)
+  if (az) throw new Error("Your clone doesn't have this commit yet. Fetch, or check out the pull request, to see the whole file.")
+  const t = await transportFor(repoPath)
+  const file = await t.rest<{ content?: string; encoding?: string }>(
+    'GET',
+    `repos/${t.repo.owner}/${t.repo.name}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(headSha)}`
+  )
+  if (file.encoding !== 'base64' || file.content == null) throw new Error('GitHub only sends files up to 1 MB this way.')
+  return Buffer.from(file.content, 'base64').toString('utf8')
 }

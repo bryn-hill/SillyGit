@@ -1,9 +1,9 @@
 import { useContext, useEffect, useRef, useState, type JSX } from 'react'
 import type { PartialAction } from '../../../shared/lineStaging'
-import type { WordRange } from '../../../shared/wordDiff'
 import { pairForSplit, renderFileDiff, type RenderedDiffLine, type RenderedHunk } from '../lib/diffRender'
 import { selectDiffLine, type PickedLines } from '../lib/lineSelection'
-import { highlightLine, highlightLines, languageForPath } from '../lib/highlight'
+import { highlightLines, languageForPath } from '../lib/highlight'
+import { renderLineHtml, whitespaceMarkers } from '../lib/diffLineHtml'
 import { formatBytes, imageMime } from '../../../shared/imageDiff'
 import { LFS_MISSING_NOTE, isLfsPointerDiff, type LfsDiff } from '../../../shared/lfs'
 import { LfsContext } from '../lib/lfs'
@@ -53,14 +53,6 @@ function laneProps(laneOf: LaneOf | undefined, line: RenderedDiffLine | null): {
   return { className: 'lane-owned', style: { '--lane-color': laneColor(lane.color) } as React.CSSProperties }
 }
 
-function renderLineHtml(text: string, lang: string | null, showWhitespace: boolean, words?: WordRange[] | null): string {
-  if (!showWhitespace) return highlightLine(text, lang, words)
-  const trailingMatch = text.match(/[ \t]+$/)
-  if (!trailingMatch) return highlightLine(text, lang, words)
-  const main = text.slice(0, text.length - trailingMatch[0].length)
-  return highlightLine(main, lang, words) + whitespaceMarkers(trailingMatch[0])
-}
-
 /** A file's lines, numbered and highlighted. */
 export function FileViewPane({
   content,
@@ -104,12 +96,6 @@ function fileLinesHtml(lines: string[], lang: string | null, showWhitespace: boo
   const trailing = lines.map((line) => line.match(/[ \t]+$/)?.[0] ?? '')
   const code = lines.map((line, i) => line.slice(0, line.length - trailing[i].length)).join('\n')
   return highlightLines(code, lang).map((lineHtml, i) => lineHtml + whitespaceMarkers(trailing[i]))
-}
-
-function whitespaceMarkers(whitespace: string): string {
-  return [...whitespace]
-    .map((ch) => `<span class="${ch === '\t' ? 'ws-tab' : 'ws-space'}">${ch === '\t' ? '→' : '·'}</span>`)
-    .join('')
 }
 
 interface HunkListProps {

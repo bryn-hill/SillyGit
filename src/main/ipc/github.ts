@@ -67,6 +67,10 @@ export function registerGithubHandlers(): void {
     wrap(() => prReview.submitReview(repoPath, number, input))
   )
 
+  ipcMain.handle('pr:file-at-head', (_e, repoPath: string, path: string, headSha: string) =>
+    wrap(() => prReview.fileAtHead(repoPath, path, headSha))
+  )
+
   ipcMain.handle('pr:image', (_e, url: string) => wrap(() => fetchPrImage(url)))
 
   ipcMain.handle('pr:add-comment', (_e, repoPath: string, number: number, body: string) =>

@@ -652,6 +652,8 @@ const api = {
   prSubmitReview: (repoPath: string, number: number, input: import('../shared/prReview').SubmitReviewInput): Wrapped<void> =>
     ipcRenderer.invoke('pr:submit-review', repoPath, number, input),
   /** An image from a pull request body or comment, as a data: URL (null when it can't be fetched). */
+  prFileAtHead: (repoPath: string, path: string, headSha: string): Wrapped<string> =>
+    ipcRenderer.invoke('pr:file-at-head', repoPath, path, headSha),
   prImage: (url: string): Wrapped<string | null> => ipcRenderer.invoke('pr:image', url),
   prAddComment: (repoPath: string, number: number, body: string): Wrapped<void> =>
     ipcRenderer.invoke('pr:add-comment', repoPath, number, body),

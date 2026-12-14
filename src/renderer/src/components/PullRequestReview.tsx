@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState, type JSX } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type JSX, type KeyboardEvent } from 'react'
 import {
   checksSummary,
   reviewEventLabel,
@@ -11,6 +11,7 @@ import {
   type PullRequestDetail,
   type ReviewEvent
 } from '../../../shared/prReview'
+import { stepRow } from '../lib/fileListNav'
 import { timeAgo } from '../lib/timeAgo'
 import Avatar from './Avatar'
 import FileDiff, { type Composer } from './prReview/FileDiff'
@@ -160,6 +161,36 @@ export default function PullRequestReview({ repoPath, number, title, onCheckout,
       setDrafts([])
       setReviewBody('')
     }
+  }
+
+  /** Up and Down move through the changed files; the paging keys scroll the open diff. */
+  const onFileListKey = (e: KeyboardEvent<HTMLDivElement>): void => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      if (e.shiftKey) return
+      e.preventDefault()
+      const next = stepRow(currentFile ? files.indexOf(currentFile) : -1, files.length, e.key)
+      if (next === null) return
+      setFilePath(files[next].path)
+      setComposer(null)
+      e.currentTarget.querySelectorAll<HTMLElement>('[role="option"]')[next]?.scrollIntoView({ block: 'nearest' })
+      return
+    }
+    const diff = document.querySelector<HTMLElement>('.pr-file-pane .diff-body')
+    if (!diff) return
+    const page = diff.clientHeight * 0.9
+    const by: Record<string, number | 'top' | 'bottom'> = {
+      PageDown: page,
+      PageUp: -page,
+      ' ': e.shiftKey ? -page : page,
+      Home: 'top',
+      End: 'bottom'
+    }
+    const move = by[e.key]
+    if (move === undefined) return
+    e.preventDefault()
+    if (move === 'top' || move === 'bottom') diff.scrollTo({ top: move === 'top' ? 0 : diff.scrollHeight })
+    else diff.scrollBy({ top: move })
   }
 
   const commentCount = (path: string): number =>
@@ -335,19 +366,29 @@ export default function PullRequestReview({ repoPath, number, title, onCheckout,
             </div>
           ) : (
             <div className="pr-files">
-              <div className="pr-file-list" role="listbox" aria-label="Changed files">
-                {files.map((f) => {
+              <div
+                className="pr-file-list"
+                role="listbox"
+                aria-label="Changed files"
+                aria-activedescendant={currentFile ? `pr-file-${files.indexOf(currentFile)}` : undefined}
+                tabIndex={0}
+                onKeyDown={onFileListKey}
+              >
+                {files.map((f, i) => {
                   const count = commentCount(f.path)
                   return (
                     <div
                       key={f.path}
+                      id={`pr-file-${i}`}
                       role="option"
                       aria-selected={f === currentFile}
                       className={`pr-file-item ${f === currentFile ? 'active' : ''}`}
                       title={f.path}
-                      onClick={() => {
+                      onClick={(e) => {
                         setFilePath(f.path)
                         setComposer(null)
+                        // Keep the keys working on the list after a click.
+                        ;(e.currentTarget.parentElement as HTMLElement).focus()
                       }}
                     >
                       <span className={`pr-file-status pr-file-${f.status}`}>{f.status.charAt(0).toUpperCase()}</span>
@@ -360,6 +401,8 @@ export default function PullRequestReview({ repoPath, number, title, onCheckout,
               <div className="pr-file-pane">
                 {currentFile ? (
                   <FileDiff
+                    repoPath={repoPath}
+                    headSha={detail.headSha}
                     file={currentFile}
                     threads={detail.threads}
                     drafts={drafts}

@@ -242,3 +242,28 @@ test('descriptions and comments render Markdown, with images fetched by the app'
   await expect(pr.verdict('Reject')).toBeVisible()
   await expect(pr.verdict('Wait for author')).toBeVisible()
 })
+
+test('the changed files list moves with the arrow keys and the diff has the full viewer tools', async ({ sillygit, electronApp }) => {
+  await stubIpc(electronApp, 'pr:file-at-head', { ok: true, data: 'import { api } from "./api"\nexport function login(user: string) {}\n' })
+  await sillygit.tabs.launchpad.click()
+  await sillygit.page.getByText('Add login page').click()
+  const pr = sillygit.pullRequest
+  await pr.filesTab.click()
+  await pr.file('src/login.ts').click()
+  await sillygit.page.keyboard.press('ArrowDown')
+  await expect(pr.file('logo.png')).toHaveAttribute('aria-selected', 'true')
+  await sillygit.page.keyboard.press('ArrowUp')
+  await expect(pr.file('src/login.ts')).toHaveAttribute('aria-selected', 'true')
+
+  // Side by side keeps line comments.
+  await pr.diff.getByRole('button', { name: 'Side by side' }).click()
+  await expect(pr.root.getByTestId('split-diff')).toBeVisible()
+  await expect(pr.threads).toContainText('Rename this to submitLogin')
+  await pr.commentOnLine('RIGHT', 3, 'Split view comment')
+  await expect(pr.drafts).toHaveCount(1)
+  await pr.diff.getByRole('button', { name: 'Unified' }).click()
+
+  // The whole file at the pull request's head.
+  await pr.diff.getByRole('button', { name: 'File View' }).click()
+  await expect(pr.diff).toContainText('export function login(user: string) {}')
+})

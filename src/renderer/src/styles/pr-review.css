@@ -297,25 +297,60 @@ button.pr-primary:disabled {
 .pr-file-pane {
   flex: 1;
   min-width: 0;
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.pr-file-list:focus {
+  outline: none;
+}
+
+.pr-file-list:focus-visible .pr-file-item.active,
+.pr-file-list:focus .pr-file-item.active {
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg-elevated));
+}
+
+.pr-diff-toolbar {
+  background: var(--bg-elevated);
 }
 
 .pr-file-diff-header {
-  position: sticky;
-  top: 0;
-  left: 0;
-  z-index: 2;
   display: flex;
+  align-items: center;
   gap: 8px;
-  padding: 6px 12px;
+  flex: 1;
+  min-width: 0;
   font-size: 12px;
-  background: var(--bg-elevated);
-  border-bottom: 1px solid var(--border);
 }
 
 .pr-file-diff-path {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
   font-family: 'SF Mono', Menlo, monospace;
+}
+
+.pr-diff .diff-split-cell {
+  position: relative;
+}
+
+.pr-diff .diff-split-cell:hover button.pr-add-comment {
+  opacity: 1;
+}
+
+.pr-add-comment-space {
+  flex-shrink: 0;
+  width: 16px;
+}
+
+.pr-split-inline {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
 }
 
 .pr-outdated {
@@ -352,7 +387,12 @@ button.pr-add-comment:focus-visible {
   background: color-mix(in srgb, var(--yellow) 10%, transparent) !important;
 }
 
+.pr-diff .diff-hunk-bar {
+  z-index: 3;
+}
+
 .pr-inline {
+  box-sizing: border-box;
   position: sticky;
   left: 0;
   width: min(760px, calc(100cqw - 24px));
