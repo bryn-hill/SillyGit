@@ -130,14 +130,14 @@ export function useTabs({
    * Shows `path`: its tab if it has one, otherwise a new tab, or, with
    * `replace`, the current tab now showing `path` (unless that tab is pinned).
    */
-  const switchToRepo = async (path: string, replace = false, inGroup = group): Promise<void> => {
+  const switchToRepo = async (path: string, replace = false, inGroup = group, keepHub = false): Promise<void> => {
     keepInGroup(path, inGroup)
     // The replaced tab's snapshot goes here, not in the updater below: updaters must be pure.
     const replacing = replace && !!repoPath && !pinnedTabs.includes(repoPath) && !tabs.includes(path)
     if (replacing) repo.forget(repoPath)
     setTabs((current) => openTab(current, path, repoPath, replacing))
     showRepo(path)
-    view.setShowLaunchpad(false)
+    if (!keepHub) view.setShowLaunchpad(false)
     showError(null)
     setNotice(null)
     const res = await window.api.recordOpenedRepo(path)
@@ -166,10 +166,10 @@ export function useTabs({
   }
 
   /** Opens a recent repo, in place of the current tab when `replace` is set. */
-  const openRecentRepo = async (path: string, replace = false, inGroup = group): Promise<void> => {
+  const openRecentRepo = async (path: string, replace = false, inGroup = group, keepHub = false): Promise<void> => {
     if (path === repoPath) {
       keepInGroup(path, inGroup)
-      view.setShowLaunchpad(false)
+      if (!keepHub) view.setShowLaunchpad(false)
       return
     }
     if (!(await window.api.isGitRepo(path))) {
@@ -179,13 +179,14 @@ export function useTabs({
       if (tabs.includes(path)) closeTabs([path])
       return
     }
-    await switchToRepo(path, replace, inGroup)
+    await switchToRepo(path, replace, inGroup, keepHub)
   }
 
   /**
    * Shows the group `name` (null: all repos), opening every repo in it as a
    * tab, on the tab it last had active, else the current or first one. An
    * empty group opens the Repositories page so repos can be added to it.
+   * Launchpad or the Repositories page stays showing if it was.
    */
   const switchGroup = async (name: string | null): Promise<void> => {
     const next = name !== null && groups.some((g) => g.name === name) ? name : null
@@ -200,10 +201,12 @@ export function useTabs({
         : repoPath && shown.includes(repoPath)
           ? repoPath
           : shown[0]
-    if (target) await openRecentRepo(target, false, next)
+    // Launchpad or Repositories stays up, now for the new group, with its repo ready behind.
+    const keepHub = view.showLaunchpad || view.showOverview
+    if (target) await openRecentRepo(target, false, next, keepHub)
     else {
       showRepo(null)
-      view.setShowOverview(true)
+      if (!keepHub) view.setShowOverview(true)
     }
   }
 
