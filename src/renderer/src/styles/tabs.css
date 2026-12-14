@@ -269,3 +269,154 @@
 .icon-button-active {
   color: var(--accent);
 }
+
+/* ---------- repo group switcher (start of the title strip) ---------- */
+
+.group-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.tab-bar button.group-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  max-width: 180px;
+  margin: 0 4px 6px 0;
+  padding: 0 9px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.tab-bar button.group-pill:hover,
+.tab-bar button.group-pill-open {
+  background: var(--bg-hover);
+}
+
+.tab-bar button.group-pill svg {
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+
+.group-pill-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Half-screen windows: just the colour dot and caret. */
+@media (max-width: 800px) {
+  .group-pill-name {
+    display: none;
+  }
+}
+
+.group-menu {
+  min-width: 260px;
+}
+
+.group-menu-label {
+  padding: 4px 10px 2px;
+  color: var(--text-dim);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.group-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.group-menu-item:hover,
+.group-menu-item:focus-visible {
+  background: var(--bg-hover);
+  outline: none;
+}
+
+.group-menu-check {
+  width: 12px;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.group-menu-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.group-menu-count {
+  color: var(--text-dim);
+}
+
+.group-menu-key {
+  margin-left: auto;
+  padding-left: 12px;
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: 11px;
+}
+
+.group-menu-new {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 6px;
+}
+
+.group-menu-new input {
+  flex: 1;
+  min-width: 0;
+}
+
+.group-menu-error {
+  flex-basis: 100%;
+  color: var(--red-soft);
+}
+
+/* The colour dot by each group's name on the Repositories page; clicking it changes the colour. */
+.group-dot-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.group-dot-button:hover {
+  background: var(--bg-hover);
+}
+
+.group-dot-button .group-dot {
+  width: 10px;
+  height: 10px;
+}

@@ -26,6 +26,10 @@ interface StoredSettings {
   openTabs?: string[]
   /** Tabs pinned to the left-hand group. */
   pinnedTabs?: string[]
+  /** The repo group the tab strip shows; unset for all repos. */
+  activeGroup?: string | null
+  /** The last active tab in each repo group ('' for all repos). */
+  groupTabs?: Record<string, string>
   layout?: Partial<SavedLayout>
   /** Minutes between background fetches; 0 turns them off. */
   autoFetchMinutes?: number
@@ -355,6 +359,8 @@ export async function getLastSession(): Promise<{
   recentRepos: string[]
   openTabs: string[]
   pinnedTabs: string[]
+  activeGroup: string | null
+  groupTabs: Record<string, string>
   layout: Partial<SavedLayout>
 }> {
   const stored = await readSettings()
@@ -365,6 +371,11 @@ export async function getLastSession(): Promise<{
     // Settings from before tabs only know the one open repo.
     openTabs: stored.openTabs ?? (lastRepo ? [lastRepo] : []),
     pinnedTabs: stored.pinnedTabs ?? [],
+    activeGroup: typeof stored.activeGroup === 'string' ? stored.activeGroup : null,
+    groupTabs:
+      stored.groupTabs && typeof stored.groupTabs === 'object'
+        ? Object.fromEntries(Object.entries(stored.groupTabs).filter(([, v]) => typeof v === 'string'))
+        : {},
     layout: stored.layout ?? {}
   }
 }
@@ -391,6 +402,8 @@ export async function saveTabs(tabs: SavedTabs): Promise<void> {
     current.openTabs = tabs.openTabs
     current.pinnedTabs = tabs.pinnedTabs.filter((p) => tabs.openTabs.includes(p))
     current.lastRepo = tabs.activeTab
+    current.activeGroup = tabs.activeGroup
+    current.groupTabs = tabs.groupTabs
   })
 }
 

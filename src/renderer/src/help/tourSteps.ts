@@ -17,7 +17,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 'tabs',
     title: 'Repositories open as tabs',
-    body: 'Each repository gets its own tab. Use **+** to open or clone another one, and right-click a tab to pin it.',
+    body: 'Each repository gets its own tab. Use **+** to open or clone another one, and right-click a tab to pin it. The pill on the left switches between groups of repos, like Work and Personal.',
     target: 'repo-tabs',
     placement: 'bottom',
     articleId: 'getting-started/open-a-repository'

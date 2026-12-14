@@ -42,6 +42,8 @@ describe('defaults', () => {
       recentRepos: [],
       openTabs: [],
       pinnedTabs: [],
+      activeGroup: null,
+      groupTabs: {},
       layout: {}
     })
   })
@@ -176,12 +178,30 @@ describe('session', () => {
   })
 
   it('only keeps pins for tabs that are open', async () => {
-    await settings.saveTabs({ openTabs: ['/a', '/b'], pinnedTabs: ['/b', '/closed'], activeTab: '/a' })
+    await settings.saveTabs({
+      openTabs: ['/a', '/b'],
+      pinnedTabs: ['/b', '/closed'],
+      activeTab: '/a',
+      activeGroup: null,
+      groupTabs: {}
+    })
     expect(await settings.getLastSession()).toMatchObject({
       lastRepo: '/a',
       openTabs: ['/a', '/b'],
       pinnedTabs: ['/b']
     })
+  })
+
+  it('remembers the picked repo group and each group\'s last tab', async () => {
+    expect(await settings.getLastSession()).toMatchObject({ activeGroup: null, groupTabs: {} })
+    await settings.saveTabs({
+      openTabs: ['/a', '/b'],
+      pinnedTabs: [],
+      activeTab: '/a',
+      activeGroup: 'Work',
+      groupTabs: { Work: '/a', '': '/b' }
+    })
+    expect(await settings.getLastSession()).toMatchObject({ activeGroup: 'Work', groupTabs: { Work: '/a', '': '/b' } })
   })
 
   it('opens the last repo as a tab for settings saved before tabs existed', async () => {
@@ -199,7 +219,7 @@ describe('session', () => {
     await Promise.all([
       settings.recordOpenedRepo('/a'),
       settings.saveLayout({ showClaude: true }),
-      settings.saveTabs({ openTabs: ['/a', '/b'], pinnedTabs: [], activeTab: '/b' }),
+      settings.saveTabs({ openTabs: ['/a', '/b'], pinnedTabs: [], activeTab: '/b', activeGroup: null, groupTabs: {} }),
       settings.saveLayout({ claudeWidth: 400 }),
       settings.recordOpenedRepo('/b')
     ])

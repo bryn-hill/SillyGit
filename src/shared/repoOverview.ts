@@ -21,10 +21,37 @@ export interface RepoSummary {
 /** A repo's row: its summary, or why it couldn't be read (moved, deleted, not a repo any more). */
 export type RepoOverviewEntry = { path: string; ok: true; summary: RepoSummary } | { path: string; ok: false; error: string }
 
+/** The colours a group can take, theme tokens without the `--`. */
+export const GROUP_COLORS = ['purple', 'green', 'orange', 'pink', 'cyan', 'yellow', 'red'] as const
+export type GroupColor = (typeof GROUP_COLORS)[number]
+
 /** A named group of repos, in the user's order. */
 export interface RepoGroup {
   name: string
   repos: string[]
+  /** Its dot in the group switcher; unset groups take one by position (see groupColor). */
+  color?: GroupColor
+}
+
+/** The group's own colour, or one handed out by its place in the list. */
+export function groupColor(group: RepoGroup, index: number): GroupColor {
+  return group.color ?? GROUP_COLORS[index % GROUP_COLORS.length]
+}
+
+/** The colour after `color` in GROUP_COLORS, wrapping round. */
+export function nextGroupColor(color: GroupColor): GroupColor {
+  return GROUP_COLORS[(GROUP_COLORS.indexOf(color) + 1) % GROUP_COLORS.length]
+}
+
+/** The group `repo` belongs to, if any. */
+export function groupOf(groups: RepoGroup[], repo: string): RepoGroup | undefined {
+  return groups.find((g) => g.repos.includes(repo))
+}
+
+/** The open tabs to show while `active` is picked: its repos, or every tab for all repos (null or a group that's gone). */
+export function tabsInGroup(tabs: string[], groups: RepoGroup[], active: string | null): string[] {
+  const group = active === null ? undefined : groups.find((g) => g.name === active)
+  return group ? tabs.filter((t) => group.repos.includes(t)) : tabs
 }
 
 /** Reads `git status --porcelain=v2 --branch` output. */
@@ -70,7 +97,8 @@ export function normalizeRepoGroups(raw: unknown): RepoGroup[] {
       ? (g as RepoGroup).repos.filter((r): r is string => typeof r === 'string' && !!r && !seenRepos.has(r))
       : []
     repos.forEach((r) => seenRepos.add(r))
-    groups.push({ name, repos })
+    const color = (g as RepoGroup).color
+    groups.push(GROUP_COLORS.includes(color as GroupColor) ? { name, repos, color } : { name, repos })
   }
   return groups
 }

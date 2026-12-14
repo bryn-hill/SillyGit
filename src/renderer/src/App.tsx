@@ -191,7 +191,8 @@ export default function App(): JSX.Element {
     paletteOpen: dialogs.palette !== null,
     repoOpen: !!repoPath,
     busy: git.busy,
-    tabs: tabs.tabs,
+    tabs: tabs.visibleTabs,
+    switchGroup: tabs.switchGroupByNumber,
     togglePalette: () => dialogs.setPalette((v) => (v ? null : 'modal')),
     focusSearch: view.focusSearch,
     undo: actions.undo,
@@ -216,7 +217,13 @@ export default function App(): JSX.Element {
     <HelpProvider repoOpen={startupReady && !!repoPath}>
       <div className="app">
         <TabBar
-          tabs={tabs.tabs}
+          tabs={tabs.visibleTabs}
+          allTabs={tabs.tabs}
+          groups={tabs.groups}
+          activeGroup={tabs.activeGroup}
+          onSwitchGroup={tabs.switchGroup}
+          onCreateGroup={tabs.createGroup}
+          onEditGroups={() => view.setShowOverview(true)}
           pinned={tabs.pinnedTabs}
           activeTab={repoPath}
           launchpadActive={view.showLaunchpad}
