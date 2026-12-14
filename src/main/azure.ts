@@ -73,7 +73,34 @@ export async function azureRequest<T>(
   body?: unknown,
   contentType = 'application/json'
 ): Promise<T> {
-  const res = await httpFetch(withVersion(url), {
+  try {
+    return await azureSend<T>(token, method, withVersion(url), body, contentType)
+  } catch (err) {
+    // Some endpoints (connectionData, identities, profiles…) only exist as
+    // previews, and which ones changes over time. Azure DevOps names the fix
+    // in its answer, so take it: retry once with "-preview" on the version.
+    const preview = previewRetryUrl(err, withVersion(url))
+    if (!preview) throw err
+    return azureSend<T>(token, method, preview, body, contentType)
+  }
+}
+
+/** The same URL asking for the preview of its api-version, when the answer said only a preview exists. */
+export function previewRetryUrl(err: unknown, url: string): string | null {
+  if (!(err instanceof HttpError) || err.status !== 400 || !/under preview/i.test(err.message)) return null
+  const match = /([?&]api-version=)([^&#]*)/.exec(url)
+  if (!match || /-preview/i.test(decodeURIComponent(match[2]))) return null
+  return url.replace(match[0], `${match[1]}${match[2]}-preview`)
+}
+
+async function azureSend<T>(
+  token: string,
+  method: string,
+  url: string,
+  body: unknown,
+  contentType: string
+): Promise<T> {
+  const res = await httpFetch(url, {
     method,
     headers: {
       Accept: 'application/json',
@@ -128,7 +155,7 @@ export interface AzureUser {
 }
 
 async function connectionUser(token: string, organization: string): Promise<AzureUser> {
-  const data = await azureRequest<ConnectionData>(token, 'GET', `${orgUrl(organization)}/_apis/connectionData`, undefined)
+  const data = await azureRequest<ConnectionData>(token, 'GET', `${orgUrl(organization)}/_apis/connectionData?api-version=${API_VERSION}-preview`)
   const user = data.authenticatedUser
   const uniqueName = user?.properties?.Account?.$value
   // Without a usable token the organization still answers, as the anonymous user.

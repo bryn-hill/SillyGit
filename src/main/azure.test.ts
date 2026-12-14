@@ -3,19 +3,21 @@ import { mkdtempSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { setFetch } from './http'
+import { HttpError, setFetch } from './http'
 import {
   azureAssignedWorkItems,
   azureAvatarFor,
   azureBucket,
   azureCreatePullRequest,
   azureLaunchpad,
+  azureRequest,
   azurePullRequestDetail,
   azurePullRequestHead,
   azureReplyToThread,
   azureSetThreadResolved,
   azureSubmitReview,
   parseDiffFiles,
+  previewRetryUrl,
   splitThreads,
   verifyAzureAccount,
   votesAsReviews,
@@ -113,7 +115,7 @@ describe('verifyAzureAccount', () => {
     })
     expect(v.avatarHeaders?.Authorization).toBe(`Basic ${Buffer.from(':pat').toString('base64')}`)
     expect(calls[0].headers.Authorization).toBe(`Basic ${Buffer.from(':pat').toString('base64')}`)
-    expect(calls[0].url).toContain('api-version=7.1')
+    expect(calls[0].url).toContain('api-version=7.1-preview')
   })
 
   it('treats the sign-in page Azure DevOps sends for a bad token as a 401', async () => {
@@ -135,6 +137,37 @@ describe('verifyAzureAccount', () => {
     await expect(
       verifyAzureAccount({ provider: 'azure', host: 'dev.azure.com', token: 'x', organization: 'nope' })
     ).rejects.toThrow(/no organization called nope/)
+  })
+})
+
+describe('preview-only endpoints', () => {
+  const underPreview = (call: Call): Response | undefined =>
+    /api-version=7\.1(&|$)/.test(call.url)
+      ? json(
+          { message: 'The requested version "7.1" of the resource is under preview. The -preview flag must be supplied in the api-version for such requests. For example: "7.1-preview"' },
+          400
+        )
+      : undefined
+
+  it('retries once with -preview when Azure DevOps says the version is a preview', async () => {
+    fakeFetch(underPreview, on('GET', /identities/, { count: 0, value: [] }))
+    await expect(azureRequest('pat', 'GET', 'https://vssps.dev.azure.com/contoso/_apis/identities?x=1')).resolves.toEqual({
+      count: 0,
+      value: []
+    })
+    expect(calls.map((c) => c.url)).toEqual([
+      'https://vssps.dev.azure.com/contoso/_apis/identities?x=1&api-version=7.1',
+      'https://vssps.dev.azure.com/contoso/_apis/identities?x=1&api-version=7.1-preview'
+    ])
+  })
+
+  it('only retries the preview error, and only once', () => {
+    const url = 'https://dev.azure.com/o/_apis/x?api-version=7.1'
+    const preview = new HttpError(400, '400 Bad Request: the requested version "7.1" is under preview')
+    expect(previewRetryUrl(preview, url)).toBe('https://dev.azure.com/o/_apis/x?api-version=7.1-preview')
+    expect(previewRetryUrl(preview, 'https://dev.azure.com/o/_apis/x?api-version=7.1-preview.1')).toBeNull()
+    expect(previewRetryUrl(new HttpError(400, '400 Bad Request: bad branch'), url)).toBeNull()
+    expect(previewRetryUrl(new HttpError(404, '404 under preview'), url)).toBeNull()
   })
 })
 
