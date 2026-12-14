@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type JSX } from 'react'
 import { useCached } from '../hooks/useCached'
 import { cacheKey, writeCached } from '../lib/swrCache'
-import type { LaunchpadBucketId, LaunchpadData, LaunchpadIssue, LaunchpadPullRequest } from '../../../shared/types'
-import { LAUNCHPAD_BUCKET_COLOR_VAR, LAUNCHPAD_BUCKET_LABELS, LAUNCHPAD_BUCKET_ORDER } from '../../../shared/launchpad'
+import type { LaunchpadData, LaunchpadIssue, LaunchpadPullRequest } from '../../../shared/types'
+import { launchpadSections } from '../../../shared/launchpad'
 import { timeAgo } from '../lib/timeAgo'
 import PullRequestReview from './PullRequestReview'
 import { BackIcon, RefreshIcon } from './topBar/icons'
@@ -25,6 +25,8 @@ interface Props {
   repoPath: string | null
   /** Every repo open in a tab; their pull requests show alongside the workspace's. */
   openRepos?: string[]
+  /** The repo group picked in the tab bar: others' pull requests in its repos get their own section. */
+  repoGroup?: { name: string; repos: string[]; colorVar: string } | null
   onClose: () => void
   onOpenTerminal: () => void
   /** Checks the pull request out as a local branch; resolves when that's done or has failed. */
@@ -38,19 +40,6 @@ const NO_REPOS: string[] = []
 const LAUNCHPAD_KEY = cacheKey('launchpad', '')
 const JIRA_KEY = cacheKey('launchpad-jira', '')
 const WORKSPACE_KEY = cacheKey('workspace-repos', '')
-
-function repoDisplayName(path: string): string {
-  return path.split('/').filter(Boolean).pop() ?? path
-}
-
-function groupByBucket(
-  prs: LaunchpadPullRequest[]
-): { bucket: LaunchpadBucketId; items: LaunchpadPullRequest[] }[] {
-  return LAUNCHPAD_BUCKET_ORDER.map((bucket) => ({
-    bucket,
-    items: prs.filter((pr) => pr.bucket === bucket)
-  })).filter((g) => g.items.length > 0)
-}
 
 function UnavailableNotice({
   data,
@@ -196,6 +185,7 @@ export default function Launchpad({
   initialReview = null,
   repoPath,
   openRepos = NO_REPOS,
+  repoGroup = null,
   onClose,
   onOpenTerminal,
   onCheckout,
@@ -215,8 +205,6 @@ export default function Launchpad({
   const savedWorkspaceRepos = useCached<string[] | null>(WORKSPACE_KEY, null)
   const workspaceRepos = savedWorkspaceRepos ?? NO_REPOS
   const workspaceLoaded = savedWorkspaceRepos !== null
-  const setWorkspaceRepos = (repos: string[]): void => writeCached(WORKSPACE_KEY, repos)
-  const [addingRepo, setAddingRepo] = useState(false)
   const [reviewing, setReviewing] = useState<PullRequestRef | null>(initialReview)
   const [startingWork, setStartingWork] = useState<WorkItem | null>(null)
   const jira = useCached<JiraIssues | null>(JIRA_KEY, null)
@@ -226,8 +214,8 @@ export default function Launchpad({
   }, [])
 
   const allRepoPaths = useMemo(
-    () => [...new Set([...(repoPath ? [repoPath] : []), ...openRepos, ...workspaceRepos])],
-    [repoPath, openRepos, workspaceRepos]
+    () => [...new Set([...(repoPath ? [repoPath] : []), ...openRepos, ...workspaceRepos, ...(repoGroup?.repos ?? [])])],
+    [repoPath, openRepos, workspaceRepos, repoGroup]
   )
 
   const request = `${reloads}\0${allRepoPaths.join('\0')}`
@@ -274,26 +262,7 @@ export default function Launchpad({
     setCheckingOut(null)
   }
 
-  const handleAddRepo = async (): Promise<void> => {
-    const picked = await window.api.openRepoDialog()
-    if (!picked) return
-    setAddingRepo(true)
-    const res = await window.api.addWorkspaceRepo(picked)
-    setAddingRepo(false)
-    if (!res.ok) {
-      setError(res.error)
-      return
-    }
-    setError(null)
-    setWorkspaceRepos(res.data)
-  }
-
-  const handleRemoveRepo = async (path: string): Promise<void> => {
-    const res = await window.api.removeWorkspaceRepo(path)
-    if (res.ok) setWorkspaceRepos(res.data)
-  }
-
-  const groups = data?.connected ? groupByBucket(data.pullRequests) : []
+  const groups = data?.connected ? launchpadSections(data.pullRequests, repoGroup) : []
   const issues = data?.connected ? (data.issues ?? []) : []
   const jiraIssues = jira?.issues ?? []
 
@@ -326,29 +295,6 @@ export default function Launchpad({
           <RefreshIcon />
         </button>
       </div>
-      <div className="launchpad-workspace">
-        <span className="launchpad-workspace-label">Workspace</span>
-        {repoPath && (
-          <span className="launchpad-chip launchpad-chip-current" title={repoPath}>
-            {repoDisplayName(repoPath)}
-          </span>
-        )}
-        {workspaceRepos.map((path) => (
-          <span key={path} className="launchpad-chip" title={path}>
-            {repoDisplayName(path)}
-            <button
-              className="launchpad-chip-remove"
-              onClick={() => handleRemoveRepo(path)}
-              title="Remove from workspace"
-            >
-              ×
-            </button>
-          </span>
-        ))}
-        <button className="subtle launchpad-add-repo" onClick={handleAddRepo} disabled={addingRepo}>
-          {addingRepo ? 'Adding…' : '+ Add repo'}
-        </button>
-      </div>
       <div className="launchpad-body">
         {loading && !data && <div className="launchpad-notice">Loading…</div>}
         {error && (
@@ -363,14 +309,11 @@ export default function Launchpad({
         )}
         {!error &&
           data?.connected &&
-          groups.map(({ bucket, items }) => (
-            <div key={bucket} className="launchpad-bucket">
+          groups.map(({ id, label, colorVar, items }) => (
+            <section key={id} className="launchpad-bucket" aria-label={label}>
               <div className="launchpad-bucket-header">
-                <span
-                  className="launchpad-bucket-dot"
-                  style={{ background: `var(${LAUNCHPAD_BUCKET_COLOR_VAR[bucket]})` }}
-                />
-                <span className="launchpad-bucket-label">{LAUNCHPAD_BUCKET_LABELS[bucket]}</span>
+                <span className="launchpad-bucket-dot" style={{ background: `var(${colorVar})` }} />
+                <span className="launchpad-bucket-label">{label}</span>
                 <span className="launchpad-bucket-count">{items.length}</span>
               </div>
               <div className="launchpad-cards">
@@ -397,7 +340,7 @@ export default function Launchpad({
                       )}
                     </div>
                     <div className="launchpad-card-actions">
-                      {bucket === 'readyToMerge' && pr.isMine && (
+                      {pr.bucket === 'readyToMerge' && pr.isMine && (
                         <button onClick={() => setMerging(pr)}>Merge…</button>
                       )}
                       <button onClick={() => setReviewing(pr)}>{pr.isMine ? 'View' : 'Review'}</button>
@@ -417,7 +360,7 @@ export default function Launchpad({
                   </div>
                 ))}
               </div>
-            </div>
+            </section>
           ))}
         {!error && issues.length > 0 && (
           <section className="launchpad-bucket" aria-label="Assigned issues">

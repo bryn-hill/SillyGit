@@ -25,6 +25,7 @@ import type { CommitBox } from '../hooks/useCommitBox'
 import type { Tabs } from '../hooks/useTabs'
 import type { Lanes } from '../hooks/useLanes'
 import { diffLanesFor } from '../lib/lanes'
+import { groupColor } from '../../../shared/repoOverview'
 
 // Monaco is several MB, so the editor loads the first time a file is opened in it.
 const FileEditor = lazy(() => import('./FileEditor'))
@@ -75,12 +76,22 @@ export default function MainArea({
   const { repoPath, status, operation, refresh, headHash } = repo
   const { selection, fileView, workingDiff, editingPath, fullScreenHash, resolvingPath, rebaseBase, compare } = view
 
+  const groupIndex = tabs.groups.findIndex((g) => g.name === tabs.activeGroup)
+  const launchpadGroup =
+    groupIndex < 0
+      ? null
+      : {
+          name: tabs.groups[groupIndex].name,
+          repos: tabs.groups[groupIndex].repos,
+          colorVar: `--${groupColor(tabs.groups[groupIndex], groupIndex)}`
+        }
   const launchpad = view.showLaunchpad && (
     <Launchpad
       key={view.launchpadKey}
       initialReview={view.launchpadReview}
       repoPath={repoPath}
       openRepos={tabs.tabs}
+      repoGroup={launchpadGroup}
       onClose={() => view.setShowLaunchpad(false)}
       onOpenTerminal={onOpenTerminal}
       onCheckout={onCheckoutPullRequest}
