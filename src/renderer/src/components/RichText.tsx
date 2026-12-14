@@ -10,7 +10,7 @@ import { remoteImage } from '../lib/remoteImages'
 // through Prism, which escapes its input.
 
 const PASS_THROUGH = new Set([
-  'p', 'br', 'hr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong', 'b', 'em', 'i', 'del', 's', 'strike', 'ins', 'u',
+  'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong', 'b', 'em', 'i', 'del', 's', 'strike', 'ins', 'u',
   'mark', 'sub', 'sup', 'kbd', 'code', 'blockquote', 'ul', 'li', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'caption',
   'details', 'summary', 'dl', 'dt', 'dd', 'small', 'abbr', 'cite', 'q', 'var', 'samp'
 ])
@@ -165,6 +165,11 @@ function toReact(node: Node, key: string): ReactNode {
           {children(el, key)}
         </details>
       )
+    // Void elements: never pass children, even an empty array trips React's void-element check.
+    case 'br':
+      return <br key={key} />
+    case 'hr':
+      return <hr key={key} />
   }
   if (PASS_THROUGH.has(tag)) {
     const Tag = tag as 'p'
