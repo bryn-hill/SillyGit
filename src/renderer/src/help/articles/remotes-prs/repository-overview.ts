@@ -9,7 +9,7 @@ const article: HelpArticle = {
   related: ['remotes-prs/launchpad', 'remotes-prs/push-pull-fetch', 'getting-started/open-a-repository'],
   body: `Click the **Repositories** tab next to **Launchpad** in the tab bar, or pick **Open repository overview** in the command palette.
 
-It lists every repository SillyGit knows about: the ones open in tabs, the ones you added to the Launchpad workspace, and the ones you've put in a group. Each row shows:
+It lists every repository SillyGit knows about: the ones open in tabs, the ones you added with **+ Add repos**, and the ones you've put in a group. Each row shows:
 
 - the branch that's checked out (or the commit, when HEAD is detached);
 - **↑** commits to push and **↓** commits to pull, compared with the branch's upstream, or *not published* when it has none;
