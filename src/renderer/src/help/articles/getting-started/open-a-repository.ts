@@ -33,7 +33,7 @@ const article: HelpArticle = {
 
 If you look after several projects, put their repositories in groups, such as *Work*, *Personal* or one per client. The pill at the left of the tab bar names the group you're in, and the tab bar only shows that group's tabs. Click the pill to switch group, or press **Option+Cmd+1** to **9**. **All repos** (**Option+Cmd+0**) shows every open tab, grouped or not.
 
-Each group keeps its own tabs: switching back brings back the tab you were on. A group with no open tabs opens its first repository.
+Switching to a group opens every repository in it as a tab, and brings back the tab you were on. Closing a tab only closes it for now: the repository stays in the group and opens again the next time you switch to it. To take it out for good, move it to another group on the Repositories page. A repository you add to the group you're in opens straight away.
 
 - **Make a group:** click the pill and choose **New group…**. From **All repos**, the new group takes every open tab that isn't in a group yet.
 - **Add many at once:** **Add repositories…** in the pill's menu lets you pick several folders, or one folder full of repositories, and tick the ones to add to the group. See [Repositories](help:remotes-prs/repository-overview).

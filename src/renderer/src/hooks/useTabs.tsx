@@ -83,10 +83,25 @@ export function useTabs({
   }, [])
 
   /**
+   * Opens as tabs, at the end, those of `repos` that aren't open yet and are
+   * still git repos. Resolves to the ones open now, in `repos` order.
+   */
+  const openAsTabs = async (repos: string[]): Promise<string[]> => {
+    const missing = repos.filter((r) => !tabs.includes(r))
+    const exists = await Promise.all(missing.map((r) => window.api.isGitRepo(r)))
+    const adding = missing.filter((_, i) => exists[i])
+    if (adding.length > 0) setTabs((current) => [...current, ...adding.filter((r) => !current.includes(r))])
+    return repos.filter((r) => tabs.includes(r) || adding.includes(r))
+  }
+
+  /**
    * Saves the groups, returning the error if that fails. `renamed` carries a
-   * renamed group's pick and remembered tab over to its new name.
+   * renamed group's pick and remembered tab over to its new name. Repos added
+   * to the group being shown open as tabs.
    */
   const saveGroups = async (next: RepoGroup[], renamed?: { from: string; to: string }): Promise<string | null> => {
+    const before = groups.find((g) => g.name === group)?.repos ?? []
+    const shownName = renamed && renamed.from === group ? renamed.to : group
     setGroups(next)
     if (renamed) {
       if (activeGroup === renamed.from) setActiveGroup(renamed.to)
@@ -95,6 +110,8 @@ export function useTabs({
     const res = await window.api.setRepoGroups(next)
     if (!res.ok) return res.error
     setGroups(res.data)
+    const added = (res.data.find((g) => g.name === shownName)?.repos ?? []).filter((r) => !before.includes(r))
+    if (shownName !== null && added.length > 0) void openAsTabs(added)
     return null
   }
 
@@ -166,23 +183,24 @@ export function useTabs({
   }
 
   /**
-   * Shows the group `name` (null: all repos) with the tab it last had active,
-   * else its first open tab, else its first repo. An empty group opens the
-   * Repositories page so repos can be added to it.
+   * Shows the group `name` (null: all repos), opening every repo in it as a
+   * tab, on the tab it last had active, else the current or first one. An
+   * empty group opens the Repositories page so repos can be added to it.
    */
-  const switchGroup = (name: string | null): void => {
+  const switchGroup = async (name: string | null): Promise<void> => {
     const next = name !== null && groups.some((g) => g.name === name) ? name : null
     if (repoPath) setGroupTabs((current) => ({ ...current, [group ?? '']: repoPath }))
     setActiveGroup(next)
-    const shown = tabsInGroup(tabs, groups, next)
+    const groupRepos = groups.find((g) => g.name === next)?.repos
+    const shown = groupRepos ? await openAsTabs(groupRepos) : tabs
     const remembered = groupTabs[next ?? '']
     const target =
       remembered && shown.includes(remembered)
         ? remembered
         : repoPath && shown.includes(repoPath)
           ? repoPath
-          : (shown[0] ?? groups.find((g) => g.name === next)?.repos[0])
-    if (target) void openRecentRepo(target, false, next)
+          : shown[0]
+    if (target) await openRecentRepo(target, false, next)
     else {
       showRepo(null)
       view.setShowOverview(true)
@@ -191,8 +209,8 @@ export function useTabs({
 
   /** The group for Option+Cmd+`n`: 1 to 9 pick a group in order, 0 all repos. */
   const switchGroupByNumber = (n: number): void => {
-    if (n === 0) switchGroup(null)
-    else if (groups[n - 1]) switchGroup(groups[n - 1].name)
+    if (n === 0) void switchGroup(null)
+    else if (groups[n - 1]) void switchGroup(groups[n - 1].name)
   }
 
   /**

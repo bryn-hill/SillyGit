@@ -42,6 +42,15 @@ test('switches the tab bar between repo groups, each keeping its own tabs', asyn
     await groups.pressShortcut(1)
     await sillygit.tabs.expectActive(repo.name)
 
+    // Switching to a group opens every repo in it, even one whose tab was closed.
+    await sillygit.tabs.close(api.name)
+    await sillygit.tabs.expectNames([repo.name])
+    await groups.pressShortcut(2)
+    await sillygit.tabs.expectNames([side.name])
+    await groups.pressShortcut(1)
+    await sillygit.tabs.expectNames([repo.name, api.name])
+    await sillygit.tabs.expectActive(repo.name)
+
     // Ctrl+Tab stays inside the group.
     await sillygit.page.keyboard.press('Control+Tab')
     await sillygit.tabs.expectActive(api.name)
@@ -55,7 +64,8 @@ test('switches the tab bar between repo groups, each keeping its own tabs', asyn
 
     await groups.pressShortcut(0)
     await groups.expectActive('All repos')
-    await sillygit.tabs.expectNames([repo.name, api.name, side.name])
+    // api's tab was closed and reopened, so it's last now.
+    await sillygit.tabs.expectNames([repo.name, side.name, api.name])
 
     // The Repositories page lists the same groups.
     const overview = new RepoOverview(sillygit.page)
@@ -81,10 +91,15 @@ test('a repo opened inside a group joins it, and an empty group opens the Reposi
 
     await groups.create('Empty')
     await sillygit.tabs.expectNames([])
-    await expect(new RepoOverview(sillygit.page).root).toBeVisible()
+    const overview = new RepoOverview(sillygit.page)
+    await expect(overview.root).toBeVisible()
+
+    // A repo moved into the group being shown opens as a tab.
+    await overview.moveToGroup(other.name, 'Empty')
+    await sillygit.tabs.expectNames([other.name])
 
     await groups.pill.click()
-    await expect(groups.menu.getByRole('menuitemradio', { name: /^✓?Work/ })).toContainText('2 open')
+    await expect(groups.menu.getByRole('menuitemradio', { name: /^✓?Work/ })).toContainText('1 open')
     await groups.menu.getByRole('menuitem', { name: 'New group…' }).click()
     await groups.menu.getByLabel('New group name').fill('work')
     await groups.menu.getByRole('button', { name: 'Add', exact: true }).click()
