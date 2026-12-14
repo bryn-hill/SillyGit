@@ -3,6 +3,7 @@ import { apiBase, authHeaders, graphqlUrl, type Credentials } from './providerAp
 import type { OpenPullRequest } from '../shared/types'
 import { githubMergeMethods, type PrMergeMethod, type PrMergeMethods } from '../shared/mergeOptions'
 import type { SshKeyUsage } from '../shared/signing'
+import { OTHERS_SEARCH } from '../shared/launchpad'
 
 /** A repository on a GitHub host, e.g. github.com and bryn-hill/sillygit. */
 export interface GithubRepo {
@@ -75,9 +76,10 @@ fragment pr on PullRequest {
 }`
 
 const LAUNCHPAD_QUERY = `
-query($authored: String!, $requested: String!) {
+query($authored: String!, $requested: String!, $others: String!) {
   authored: search(query: $authored, type: ISSUE, first: 50) { nodes { ...pr } }
   requested: search(query: $requested, type: ISSUE, first: 50) { nodes { ...pr } }
+  others: search(query: $others, type: ISSUE, first: 50) { nodes { ...pr } }
 }
 ${PR_FRAGMENT}`
 
@@ -107,15 +109,24 @@ export function toGhStyle(pr: GraphqlPullRequest): GhStylePullRequest {
 export async function launchpadPullRequests(
   creds: Credentials,
   repo: GithubRepo
-): Promise<{ authored: GhStylePullRequest[]; reviewRequested: GhStylePullRequest[] }> {
+): Promise<{ authored: GhStylePullRequest[]; reviewRequested: GhStylePullRequest[]; others: GhStylePullRequest[] }> {
   const scope = `repo:${repo.owner}/${repo.name} is:pr is:open`
   const data = await graphql<{
     authored: { nodes: (GraphqlPullRequest | Record<string, never>)[] }
     requested: { nodes: (GraphqlPullRequest | Record<string, never>)[] }
-  }>(creds, LAUNCHPAD_QUERY, { authored: `${scope} author:@me`, requested: `${scope} review-requested:@me` })
+    others: { nodes: (GraphqlPullRequest | Record<string, never>)[] }
+  }>(creds, LAUNCHPAD_QUERY, {
+    authored: `${scope} author:@me`,
+    requested: `${scope} review-requested:@me`,
+    others: `${scope} ${OTHERS_SEARCH}`
+  })
   const prs = (nodes: (GraphqlPullRequest | Record<string, never>)[]): GhStylePullRequest[] =>
     nodes.filter((n): n is GraphqlPullRequest => 'number' in n).map(toGhStyle)
-  return { authored: prs(data.authored.nodes), reviewRequested: prs(data.requested.nodes) }
+  return {
+    authored: prs(data.authored.nodes),
+    reviewRequested: prs(data.requested.nodes),
+    others: prs(data.others.nodes)
+  }
 }
 
 /** The same shape `gh issue list --json number,title,url,author,labels,updatedAt` gives. */

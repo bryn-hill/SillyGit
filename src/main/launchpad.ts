@@ -1,7 +1,7 @@
 import { execFile } from 'child_process'
 import { basename } from 'path'
 import { promisify } from 'util'
-import { LAUNCHPAD_BUCKET_ORDER } from '../shared/launchpad'
+import { LAUNCHPAD_BUCKET_ORDER, OTHERS_SEARCH } from '../shared/launchpad'
 import * as github from './github'
 import { azureAccess, githubAccess, type GithubAccess } from './hosting'
 import {
@@ -190,11 +190,14 @@ async function getRepoPullRequests(repoPath: string, login: () => Promise<string
         PR_FIELDS
       ])
     ) as RawPullRequest[]
+    const others = JSON.parse(
+      await runGh(repoPath, ['pr', 'list', '--state', 'open', '--search', OTHERS_SEARCH, '--json', PR_FIELDS])
+    ) as RawPullRequest[]
     // Issues are extra: a repo with them turned off still shows its pull requests.
     const issues = await runGh(repoPath, ['issue', 'list', '--state', 'open', '--assignee', '@me', '--json', ISSUE_FIELDS])
       .then((out) => (JSON.parse(out) as github.GhStyleIssue[]).map((i) => toIssue(i, repoPath, repoName)))
       .catch(() => [])
-    return { pullRequests: classify(authored, reviewRequested, await login(), repoPath, repoName), issues }
+    return { pullRequests: classify(authored, reviewRequested, others, await login(), repoPath, repoName), issues }
   } catch (err) {
     const message = errorMessage(err)
     if (isNotGithubError(message)) {
@@ -207,6 +210,7 @@ async function getRepoPullRequests(repoPath: string, login: () => Promise<string
 function classify(
   authored: RawPullRequest[],
   reviewRequested: RawPullRequest[],
+  others: RawPullRequest[],
   login: string,
   repoPath: string,
   repoName: string
@@ -215,19 +219,24 @@ function classify(
   const theirs = reviewRequested
     .filter((pr) => pr.author?.login !== login)
     .map((pr) => toPullRequest(pr, login, false, repoPath, repoName))
-  return [...mine, ...theirs]
+  // Everyone else's open pull requests, so Launchpad shows the whole repo, not only what's tagged for the user.
+  const seen = new Set([...mine, ...theirs].map((pr) => pr.number))
+  const rest = others
+    .filter((pr) => !seen.has(pr.number) && pr.author?.login !== login)
+    .map((pr) => ({ ...toPullRequest(pr, login, false, repoPath, repoName), bucket: 'other' as const }))
+  return [...mine, ...theirs, ...rest]
 }
 
 /** The same as getRepoPullRequests, through the GitHub API with the signed-in account's token. */
 async function getRepoPullRequestsByApi(repoPath: string, access: GithubAccess): Promise<RepoResult> {
   const repoName = basename(repoPath)
   try {
-    const [{ authored, reviewRequested }, issues] = await Promise.all([
+    const [{ authored, reviewRequested, others }, issues] = await Promise.all([
       github.launchpadPullRequests(access.creds, access.repo),
       github.assignedIssues(access.creds, access.repo).catch(() => [])
     ])
     return {
-      pullRequests: classify(authored, reviewRequested, access.account.username, repoPath, repoName),
+      pullRequests: classify(authored, reviewRequested, others ?? [], access.account.username, repoPath, repoName),
       issues: issues.map((i) => toIssue(i, repoPath, repoName))
     }
   } catch (err) {
