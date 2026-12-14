@@ -1,8 +1,10 @@
-import { useEffect, useEffectEvent, useState, type JSX } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type JSX } from 'react'
 import {
   checksSummary,
-  REVIEW_EVENT_LABELS,
+  reviewEventLabel,
+  reviewEventsFor,
   reviewProblem,
+  viewerVerdict,
   type DraftReviewComment,
   type PrCheck,
   type PrReviewThread,
@@ -13,6 +15,7 @@ import { timeAgo } from '../lib/timeAgo'
 import Avatar from './Avatar'
 import FileDiff, { type Composer } from './prReview/FileDiff'
 import { Body, CommentBox, CommentView } from './prReview/comments'
+import RichText from './RichText'
 
 interface Props {
   repoPath: string
@@ -27,9 +30,9 @@ interface Props {
 type Tab = 'conversation' | 'files'
 
 // Unsent line comments and the review summary outlive leaving the screen (until the app quits).
-const draftsByPr = new Map<string, { comments: DraftReviewComment[]; body: string; event: ReviewEvent }>()
+const draftsByPr = new Map<string, { comments: DraftReviewComment[]; body: string }>()
 
-const REVIEW_EVENTS: ReviewEvent[] = ['COMMENT', 'APPROVE', 'REQUEST_CHANGES']
+const VERDICT_ICON: Record<ReviewEvent, string> = { COMMENT: '', APPROVE: '✓', REQUEST_CHANGES: '✎', REJECT: '✕' }
 
 function checkIcon(state: PrCheck['state']): string {
   switch (state) {
@@ -65,15 +68,15 @@ export default function PullRequestReview({ repoPath, number, title, onCheckout,
   const [composer, setComposer] = useState<Composer | null>(null)
   const [drafts, setDrafts] = useState<DraftReviewComment[]>(saved?.comments ?? [])
   const [reviewBody, setReviewBody] = useState(saved?.body ?? '')
-  const [chosenEvent, setEvent] = useState<ReviewEvent>(saved?.event ?? 'COMMENT')
   // You can only comment on your own pull request.
   const isOwn = !!detail && detail.author === detail.viewer
-  const event = isOwn ? 'COMMENT' : chosenEvent
-  const [submitting, setSubmitting] = useState(false)
+  const [submitting, setSubmitting] = useState<ReviewEvent | null>(null)
+  const [hint, setHint] = useState<string | null>(null)
+  const summaryRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
-    draftsByPr.set(key, { comments: drafts, body: reviewBody, event })
-  }, [key, drafts, reviewBody, event])
+    draftsByPr.set(key, { comments: drafts, body: reviewBody })
+  }, [key, drafts, reviewBody])
 
   const showDetail = (res: Awaited<ReturnType<typeof window.api.prGetDetail>>): void => {
     setLoading(false)
@@ -131,22 +134,31 @@ export default function PullRequestReview({ repoPath, number, title, onCheckout,
     if (!composer) return
     setDrafts((d) => [...d, { id: `draft-${Date.now()}-${d.length}`, ...composer, body }])
     setComposer(null)
+    setHint(null)
   }
 
-  const problem = reviewProblem({ event, body: reviewBody, comments: drafts }, isOwn)
+  const provider = detail?.provider
+  const verdicts = isOwn ? (['COMMENT'] as ReviewEvent[]) : reviewEventsFor(provider)
+  const myVerdict = detail ? viewerVerdict(detail) : null
 
-  const submitReview = async (): Promise<void> => {
-    if (!detail || problem) return
-    setSubmitting(true)
+  /** Sends the summary and every drafted line comment with the verdict on the button pressed. */
+  const submitReview = async (event: ReviewEvent): Promise<void> => {
+    if (!detail || submitting) return
+    const problem = reviewProblem({ event, body: reviewBody, comments: drafts }, isOwn, provider)
+    setHint(problem)
+    if (problem) {
+      summaryRef.current?.focus()
+      return
+    }
+    setSubmitting(event)
     const ok = await act(
       () => window.api.prSubmitReview(repoPath, number, { headSha: detail.headSha, event, body: reviewBody, comments: drafts }),
-      `Review sent: ${REVIEW_EVENT_LABELS[event]}${drafts.length ? ` with ${drafts.length} line comment${drafts.length > 1 ? 's' : ''}` : ''}.`
+      `Review sent: ${reviewEventLabel(event, provider)}${drafts.length ? ` with ${drafts.length} line comment${drafts.length > 1 ? 's' : ''}` : ''}.`
     )
-    setSubmitting(false)
+    setSubmitting(null)
     if (ok) {
       setDrafts([])
       setReviewBody('')
-      setEvent('COMMENT')
     }
   }
 
@@ -184,6 +196,21 @@ export default function PullRequestReview({ repoPath, number, title, onCheckout,
             </span>
           )}
         </div>
+        {myVerdict && (
+          <span className={`pr-my-verdict pr-my-verdict-${myVerdict.toLowerCase()}`} data-testid="pr-my-verdict">
+            {myVerdict === 'APPROVED' ? '✓ You approved' : provider === 'azure' ? '✕ You voted against' : '✎ You requested changes'}
+          </span>
+        )}
+        {detail?.state === 'OPEN' && !isOwn && myVerdict !== 'APPROVED' && (
+          <button
+            className="pr-verdict pr-verdict-approve pr-header-approve"
+            disabled={!!submitting}
+            onClick={() => void submitReview('APPROVE')}
+            title={drafts.length || reviewBody.trim() ? 'Approve, sending your summary and line comments with it' : 'Approve this pull request'}
+          >
+            {submitting === 'APPROVE' ? 'Approving…' : '✓ Approve'}
+          </button>
+        )}
         {detail && (
           <span className={`pr-state pr-state-${detail.isDraft ? 'draft' : detail.state.toLowerCase()}`}>
             {detail.isDraft ? 'Draft' : detail.state.charAt(0) + detail.state.slice(1).toLowerCase()}
@@ -246,9 +273,9 @@ export default function PullRequestReview({ repoPath, number, title, onCheckout,
 
           {tab === 'conversation' ? (
             <div className="launchpad-body pr-conversation">
-              <div className="pr-card">
+              <div className="pr-card" data-testid="pr-description">
                 <CommentView author={detail.author} createdAt={detail.createdAt} body={''} />
-                <Body text={detail.body} />
+                <Body text={detail.body} html={detail.bodyHtml} />
               </div>
 
               <div className="pr-card" data-testid="pr-checks">
@@ -278,7 +305,9 @@ export default function PullRequestReview({ repoPath, number, title, onCheckout,
                       <span>{REVIEW_STATE_TEXT[item.review.state] ?? 'reviewed'}</span>
                       <span className="pr-comment-time">{item.review.submittedAt ? timeAgo(item.review.submittedAt) : ''}</span>
                     </div>
-                    {item.review.body.trim() && <div className="pr-body-text">{item.review.body}</div>}
+                    {item.review.body.trim() && (
+                      <RichText className="pr-body-text" markdown={item.review.body} html={item.review.bodyHtml} />
+                    )}
                   </div>
                 ) : (
                   <div key={item.comment.id} className="pr-card">
@@ -353,32 +382,36 @@ export default function PullRequestReview({ repoPath, number, title, onCheckout,
           {detail.state === 'OPEN' && (
             <div className="pr-review-bar" data-testid="pr-review-bar">
               <textarea
+                ref={summaryRef}
                 value={reviewBody}
                 rows={2}
                 placeholder="Review summary (optional)"
                 aria-label="Review summary"
-                onChange={(e) => setReviewBody(e.target.value)}
+                onChange={(e) => (setReviewBody(e.target.value), setHint(null))}
               />
               <div className="pr-review-bar-actions">
-                <div className="toggle-group" role="radiogroup" aria-label="Review verdict">
-                  {REVIEW_EVENTS.map((ev) => (
-                    <button
-                      key={ev}
-                      role="radio"
-                      aria-checked={event === ev}
-                      className={event === ev ? 'active' : ''}
-                      disabled={isOwn && ev !== 'COMMENT'}
-                      title={isOwn && ev !== 'COMMENT' ? "You can't approve or request changes on your own pull request." : undefined}
-                      onClick={() => setEvent(ev)}
-                    >
-                      {REVIEW_EVENT_LABELS[ev]}
-                    </button>
-                  ))}
-                </div>
-                <span className="pr-review-bar-hint">{problem ?? ''}</span>
-                <button className="pr-primary" disabled={!!problem || submitting} onClick={() => void submitReview()}>
-                  {submitting ? 'Sending…' : `Submit review${drafts.length ? ` (${drafts.length} pending)` : ''}`}
-                </button>
+                <span className={`pr-review-bar-hint ${hint ? 'problem' : ''}`}>
+                  {hint ??
+                    (isOwn
+                      ? "It's your pull request, so you can comment but not approve it."
+                      : drafts.length
+                        ? `${drafts.length} line comment${drafts.length > 1 ? 's' : ''} will be sent with your review.`
+                        : '')}
+                </span>
+                {verdicts.map((ev) => (
+                  <button
+                    key={ev}
+                    className={`pr-verdict pr-verdict-${ev.toLowerCase()}`}
+                    disabled={!!submitting}
+                    onClick={() => void submitReview(ev)}
+                  >
+                    {submitting === ev
+                      ? 'Sending…'
+                      : `${VERDICT_ICON[ev] ? `${VERDICT_ICON[ev]} ` : ''}${reviewEventLabel(ev, provider)}${
+                          ev === 'COMMENT' && drafts.length ? ` (${drafts.length})` : ''
+                        }`}
+                  </button>
+                ))}
               </div>
             </div>
           )}

@@ -19,7 +19,7 @@ query($owner: String!, $name: String!, $number: Int!) {
   viewer { login }
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
-      number title body url state isDraft headRefName baseRefName headRefOid mergeable reviewDecision
+      number title body bodyHTML url state isDraft headRefName baseRefName headRefOid mergeable reviewDecision
       additions deletions createdAt
       author { login }
       commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes {
@@ -27,11 +27,11 @@ query($owner: String!, $name: String!, $number: Int!) {
         ... on CheckRun { name status conclusion detailsUrl title }
         ... on StatusContext { context state targetUrl description }
       } } } } } }
-      reviews(last: 50) { nodes { id author { login } state body submittedAt } }
-      comments(last: 100) { nodes { id author { login } body createdAt } }
+      reviews(last: 50) { nodes { id author { login } state body bodyHTML submittedAt } }
+      comments(last: 100) { nodes { id author { login } body bodyHTML createdAt } }
       reviewThreads(first: 100) { nodes {
         id path line startLine diffSide isResolved isOutdated
-        comments(first: 50) { nodes { id author { login } body createdAt diffHunk } }
+        comments(first: 50) { nodes { id author { login } body bodyHTML createdAt diffHunk } }
       } }
     }
   }
@@ -43,6 +43,7 @@ interface GqlComment {
   id: string
   author: Login
   body: string
+  bodyHTML?: string
   createdAt: string
   diffHunk?: string
 }
@@ -55,6 +56,7 @@ interface GqlPullRequest {
   number: number
   title: string
   body: string
+  bodyHTML?: string
   url: string
   state: 'OPEN' | 'CLOSED' | 'MERGED'
   isDraft: boolean
@@ -68,7 +70,9 @@ interface GqlPullRequest {
   createdAt: string
   author: Login
   commits: { nodes: { commit: { statusCheckRollup: { contexts: { nodes: (GqlContext | Record<string, never>)[] } } | null } }[] }
-  reviews: { nodes: { id: string; author: Login; state: PrReviewState; body: string; submittedAt: string | null }[] }
+  reviews: {
+    nodes: { id: string; author: Login; state: PrReviewState; body: string; bodyHTML?: string; submittedAt: string | null }[]
+  }
   comments: { nodes: GqlComment[] }
   reviewThreads: {
     nodes: {
@@ -86,8 +90,11 @@ interface GqlPullRequest {
 
 const loginOf = (a: Login): string => a?.login ?? 'ghost'
 
+/** GitHub's own rendering of a body: it resolves mentions and issue links, and signs private image links. */
+const html = (bodyHTML: string | undefined): { bodyHtml?: string } => (bodyHTML ? { bodyHtml: bodyHTML } : {})
+
 function toComment(c: GqlComment): PrComment {
-  return { id: c.id, author: loginOf(c.author), body: c.body, createdAt: c.createdAt }
+  return { id: c.id, author: loginOf(c.author), body: c.body, ...html(c.bodyHTML), createdAt: c.createdAt }
 }
 
 export function toCheck(c: GqlContext): PrCheck {
@@ -160,6 +167,7 @@ export async function getPullRequestDetail(repoPath: string, number: number): Pr
     number: pr.number,
     title: pr.title,
     body: pr.body,
+    ...html(pr.bodyHTML),
     url: pr.url,
     author: loginOf(pr.author),
     state: pr.state,
@@ -182,6 +190,7 @@ export async function getPullRequestDetail(repoPath: string, number: number): Pr
         author: loginOf(r.author),
         state: r.state,
         body: r.body,
+        ...html(r.bodyHTML),
         submittedAt: r.submittedAt ?? ''
       })),
     comments: pr.comments.nodes.map(toComment),
@@ -206,6 +215,7 @@ export async function getPullRequestDetail(repoPath: string, number: number): Pr
 export async function submitReview(repoPath: string, number: number, input: SubmitReviewInput): Promise<void> {
   const az = await azureAccess(repoPath)
   if (az) return azure.azureSubmitReview(az, number, input)
+  if (input.event === 'REJECT') throw new Error('GitHub has no reject; request changes instead.')
   const t = await transportFor(repoPath)
   await t.rest('POST', `repos/${t.repo.owner}/${t.repo.name}/pulls/${number}/reviews`, {
     commit_id: input.headSha,

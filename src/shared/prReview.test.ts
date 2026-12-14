@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checksSummary, reviewProblem, threadsByLine, type PrReviewThread } from './prReview'
+import { checksSummary, reviewEventLabel, reviewEventsFor, reviewProblem, threadsByLine, viewerVerdict, type PrReviewThread } from './prReview'
 
 const thread = (id: string, path: string, line: number | null, side: 'LEFT' | 'RIGHT' = 'RIGHT'): PrReviewThread => ({
   id,
@@ -64,5 +64,37 @@ describe('checksSummary', () => {
         { name: 'c', state: 'success' }
       ])
     ).toEqual({ state: 'failure', text: '1 failing, 1 passed, 1 pending' })
+  })
+})
+
+describe('verdicts per host', () => {
+  it('offers Reject and calls request changes "Wait for author" on Azure DevOps only', () => {
+    expect(reviewEventsFor(undefined)).toEqual(['COMMENT', 'REQUEST_CHANGES', 'APPROVE'])
+    expect(reviewEventsFor('azure')).toEqual(['COMMENT', 'REJECT', 'REQUEST_CHANGES', 'APPROVE'])
+    expect(reviewEventLabel('REQUEST_CHANGES', 'azure')).toBe('Wait for author')
+    expect(reviewEventLabel('REQUEST_CHANGES', 'github')).toBe('Request changes')
+  })
+
+  it('lets an Azure DevOps vote stand without a comment, but not a GitHub request for changes', () => {
+    expect(reviewProblem({ event: 'REQUEST_CHANGES', body: '', comments: [] }, false, 'azure')).toBeNull()
+    expect(reviewProblem({ event: 'REJECT', body: '', comments: [] }, false, 'azure')).toBeNull()
+    expect(reviewProblem({ event: 'REJECT', body: 'x', comments: [] }, false, 'github')).toMatch(/Azure DevOps/)
+  })
+})
+
+describe('viewerVerdict', () => {
+  const review = (author: string, state: 'APPROVED' | 'CHANGES_REQUESTED' | 'COMMENTED' | 'DISMISSED', at: string) => ({
+    id: at,
+    author,
+    state,
+    body: '',
+    submittedAt: at
+  })
+
+  it("is the viewer's latest approval or request for changes", () => {
+    const reviews = [review('me', 'CHANGES_REQUESTED', '1'), review('me', 'APPROVED', '2'), review('me', 'COMMENTED', '3'), review('you', 'CHANGES_REQUESTED', '4')]
+    expect(viewerVerdict({ viewer: 'me', reviews })).toBe('APPROVED')
+    expect(viewerVerdict({ viewer: 'me', reviews: [...reviews, review('me', 'DISMISSED', '5')] })).toBeNull()
+    expect(viewerVerdict({ viewer: 'them', reviews })).toBeNull()
   })
 })

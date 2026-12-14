@@ -5,20 +5,20 @@ const article: HelpArticle = {
   title: 'Review pull requests',
   category: 'remotes-prs',
   summary: 'Read the conversation and changed files, leave line comments, and approve or request changes.',
-  keywords: ['review', 'approve', 'request changes', 'comment', 'line comment', 'conversation', 'files changed', 'checks'],
+  keywords: ['review', 'approve', 'request changes', 'reject', 'wait for author', 'markdown', 'images', 'comment', 'line comment', 'conversation', 'files changed', 'checks'],
   related: ['remotes-prs/launchpad', 'remotes-prs/check-out-pull-request', 'ai/ai-review'],
   body: `Click a pull request in Launchpad to open the review screen. It has two tabs:
 
-- **Conversation:** the description, checks, reviews and comments. Reply to a thread, resolve it, or add a comment.
+- **Conversation:** the description, checks, reviews and comments, rendered from Markdown with their images. Reply to a thread, resolve it, or add a comment (**Preview** shows how your Markdown will look).
 - **Files changed:** every changed file as a diff. Click **+** in the gutter to comment on a line; **Shift+click** to comment on a range.
 
-Line comments are kept as **Pending** drafts until you send your review. At the bottom, write an optional summary, pick **Comment**, **Approve** or **Request changes**, and click **Submit review**. On your own pull request you can only comment.
+Line comments are kept as **Pending** drafts until you send your review. At the bottom, write an optional summary and click **Approve**, **Request changes** or **Comment**: the button sends the review straight away, with your pending line comments. **Approve** is also in the header, and once you've approved or asked for changes the header says so. On Azure DevOps the buttons are its votes: **Approve**, **Wait for author** and **Reject**. On your own pull request you can only comment.
 
 The header has **Check out** to try the branch locally.
 
 ## Example
 
-A teammate's pull request needs your review. Open it, read the description, switch to **Files changed** and leave two line comments. Back at the bottom, choose **Request changes**, write "Nearly there, two small things", and click **Submit review (2 pending)**.`
+A teammate's pull request needs your review. Open it, read the description, switch to **Files changed** and leave two line comments. Back at the bottom, write "Nearly there, two small things" and click **Request changes**; the two line comments go with it.`
 }
 
 export default article

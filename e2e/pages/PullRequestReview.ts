@@ -12,7 +12,7 @@ export class PullRequestReview {
   readonly drafts: Locator
   readonly reviewBar: Locator
   readonly summary: Locator
-  readonly submitButton: Locator
+  readonly description: Locator
   readonly banner: Locator
   readonly backButton: Locator
   readonly checkoutButton: Locator
@@ -28,7 +28,7 @@ export class PullRequestReview {
     this.drafts = this.root.getByTestId('pr-draft')
     this.reviewBar = this.root.getByTestId('pr-review-bar')
     this.summary = this.reviewBar.getByRole('textbox', { name: 'Review summary' })
-    this.submitButton = this.reviewBar.getByRole('button', { name: /^Submit review/ })
+    this.description = this.root.getByTestId('pr-description')
     this.banner = this.root.getByRole('status')
     this.backButton = this.root.getByRole('button', { name: 'Back to Launchpad' })
     this.checkoutButton = this.root.getByRole('button', { name: /^Check(ing)? out/ })
@@ -38,8 +38,9 @@ export class PullRequestReview {
     return this.fileList.getByRole('option', { name: path })
   }
 
-  verdict(label: 'Comment' | 'Approve' | 'Request changes'): Locator {
-    return this.reviewBar.getByRole('radio', { name: label })
+  /** A verdict button in the review bar; each sends the review with that verdict. */
+  verdict(label: 'Comment' | 'Approve' | 'Request changes' | 'Wait for author' | 'Reject'): Locator {
+    return this.reviewBar.getByRole('button', { name: new RegExp(`^(\\W+ )?${label}( \\(\\d+\\))?$`) })
   }
 
   /** A diff row of the open file, by the side and line a comment on it would sit on. */

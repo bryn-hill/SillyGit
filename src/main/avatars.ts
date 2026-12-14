@@ -11,7 +11,8 @@ const AVATAR_SIZE = 64
 /** Downloads an image; null when the server has none (404), throws on other failures. */
 export async function downloadImage(
   url: string,
-  headers: Record<string, string> = {}
+  headers: Record<string, string> = {},
+  maxBytes = MAX_IMAGE_BYTES
 ): Promise<{ type: string; data: Buffer } | null> {
   const res = await httpFetch(url, { headers: { 'User-Agent': 'SillyGit', ...headers } })
   if (res.status === 404) return null
@@ -19,12 +20,16 @@ export async function downloadImage(
   const type = (res.headers.get('content-type') ?? '').split(';')[0].trim()
   if (!type.startsWith('image/')) return null
   const data = Buffer.from(await res.arrayBuffer())
-  if (data.length > MAX_IMAGE_BYTES) return null
+  if (data.length > maxBytes) return null
   return { type, data }
 }
 
-export async function downloadAsDataUrl(url: string, headers?: Record<string, string>): Promise<string | null> {
-  const image = await downloadImage(url, headers)
+export async function downloadAsDataUrl(
+  url: string,
+  headers?: Record<string, string>,
+  maxBytes?: number
+): Promise<string | null> {
+  const image = await downloadImage(url, headers, maxBytes)
   return image ? toDataUrl(image.type, image.data) : null
 }
 

@@ -132,23 +132,25 @@ test('line comments are drafted on the diff and sent with the review', async ({ 
   await expect(pr.threads).toContainText('Rename this to submitLogin')
   await expect(pr.file('src/login.ts')).toContainText('1')
 
-  // Nothing to say yet, so Submit waits for a comment.
-  await expect(pr.submitButton).toBeDisabled()
+  // Asking for changes needs a reason first.
+  await pr.verdict('Request changes').click()
+  await expect(pr.reviewBar).toContainText('Say what needs changing')
+  await expect(pr.summary).toBeFocused()
 
   await pr.commentOnLine('LEFT', 2, 'Why drop the old signature?')
   await pr.commentOnLine('RIGHT', 4, 'Handle the error here', 3)
   await expect(pr.drafts).toHaveCount(2)
   await expect(pr.drafts.nth(1)).toContainText('lines 3–4')
-  await expect(pr.submitButton).toHaveText('Submit review (2 pending)')
+  await expect(pr.reviewBar).toContainText('2 line comments will be sent with your review.')
+  await expect(pr.verdict('Comment')).toHaveText('Comment (2)')
 
   // A binary file has no diff to comment on.
   await pr.file('logo.png').click()
   await expect(pr.diff).toContainText('No diff for this file')
   await pr.file('src/login.ts').click()
 
-  await pr.verdict('Request changes').click()
   await pr.summary.fill('A couple of things before this goes in.')
-  await pr.submitButton.click()
+  await pr.verdict('Request changes').click()
   await expect(pr.banner).toContainText('Review sent: Request changes with 2 line comments.')
   await expect(pr.drafts).toHaveCount(0)
 
@@ -190,7 +192,53 @@ test("only commenting is offered on the viewer's own pull request", async ({ sil
   await sillygit.tabs.launchpad.click()
   await sillygit.page.getByRole('button', { name: 'Review', exact: true }).click()
   const pr = sillygit.pullRequest
-  await expect(pr.verdict('Approve')).toBeDisabled()
-  await expect(pr.verdict('Request changes')).toBeDisabled()
-  await expect(pr.verdict('Comment')).toHaveAttribute('aria-checked', 'true')
+  await expect(pr.verdict('Comment')).toBeVisible()
+  await expect(pr.verdict('Approve')).toHaveCount(0)
+  await expect(pr.verdict('Request changes')).toHaveCount(0)
+  await expect(pr.root.getByRole('button', { name: /Approve/ })).toHaveCount(0)
+  await expect(pr.reviewBar).toContainText("It's your pull request")
+})
+
+test('approving takes one click, from the header or the review bar', async ({ sillygit, electronApp }) => {
+  await sillygit.tabs.launchpad.click()
+  await sillygit.page.getByRole('button', { name: 'Review', exact: true }).click()
+  const pr = sillygit.pullRequest
+  await pr.root.getByRole('button', { name: '✓ Approve' }).first().click()
+  await expect(pr.banner).toContainText('Review sent: Approve.')
+  expect(await recorded(electronApp, 'pr:submit-review')).toMatchObject([[REPO, 7, { event: 'APPROVE', body: '', comments: [] }]])
+})
+
+test('an approved pull request says so in the header', async ({ sillygit, electronApp }) => {
+  await stubIpc(electronApp, 'pr:get-detail', {
+    ok: true,
+    data: { ...detail, reviews: [{ id: 'R2', author: 'bryn', state: 'APPROVED', body: '', submittedAt: '2026-10-27T12:00:00Z' }] }
+  })
+  await sillygit.tabs.launchpad.click()
+  await sillygit.page.getByRole('button', { name: 'Review', exact: true }).click()
+  const pr = sillygit.pullRequest
+  await expect(pr.root.getByTestId('pr-my-verdict')).toHaveText('✓ You approved')
+})
+
+test('descriptions and comments render Markdown, with images fetched by the app', async ({ sillygit, electronApp }) => {
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+  await stubIpc(electronApp, 'pr:image', { ok: true, data: png })
+  await stubIpc(electronApp, 'pr:get-detail', {
+    ok: true,
+    data: {
+      ...detail,
+      provider: 'azure',
+      body: '## Overview of Changes\n\n![screenshot](https://dev.azure.com/org/p/_apis/git/repositories/r/pullRequests/7/attachments/s.png)\n\n## Did you write unit tests?\n      - [x] Yes\n      - [ ] No',
+      comments: [{ id: 'C1', author: 'junior', body: 'Fixed in `login.ts`, **thanks**', createdAt: '2026-10-27T11:00:00Z' }]
+    }
+  })
+  await sillygit.tabs.launchpad.click()
+  await sillygit.page.getByRole('button', { name: 'Review', exact: true }).click()
+  const pr = sillygit.pullRequest
+  await expect(pr.description.getByRole('heading', { name: 'Overview of Changes' })).toBeVisible()
+  await expect(pr.description.getByRole('checkbox')).toHaveCount(2)
+  await expect(pr.description.getByRole('img', { name: 'screenshot' })).toHaveAttribute('src', png)
+  await expect(pr.root.locator('strong', { hasText: 'thanks' })).toBeVisible()
+  // Azure DevOps votes: Reject and Wait for author as well as Approve.
+  await expect(pr.verdict('Reject')).toBeVisible()
+  await expect(pr.verdict('Wait for author')).toBeVisible()
 })

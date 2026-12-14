@@ -2,9 +2,10 @@ import { useState, type JSX } from 'react'
 import type { DraftReviewComment, PrReviewThread } from '../../../../shared/prReview'
 import { timeAgo } from '../../lib/timeAgo'
 import Avatar from '../Avatar'
+import RichText from '../RichText'
 
-export function Body({ text }: { text: string }): JSX.Element {
-  return text.trim() ? <div className="pr-body-text">{text}</div> : <div className="pr-body-empty">No description.</div>
+export function Body({ text, html }: { text: string; html?: string }): JSX.Element {
+  return text.trim() ? <RichText className="pr-body-text" markdown={text} html={html} /> : <div className="pr-body-empty">No description.</div>
 }
 
 export function CommentBox({
@@ -24,6 +25,7 @@ export function CommentBox({
 }): JSX.Element {
   const [text, setText] = useState(initial)
   const [busy, setBusy] = useState(false)
+  const [preview, setPreview] = useState(false)
   const submit = async (): Promise<void> => {
     if (!text.trim()) return
     setBusy(true)
@@ -33,21 +35,31 @@ export function CommentBox({
   }
   return (
     <div className="pr-comment-box">
-      <textarea
-        value={text}
-        placeholder={placeholder}
-        autoFocus={autoFocus}
-        rows={3}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-            e.preventDefault()
-            void submit()
-          }
-          if (e.key === 'Escape' && onCancel) onCancel()
-        }}
-      />
+      {preview ? (
+        <div className="pr-comment-preview" data-testid="pr-comment-preview">
+          {text.trim() ? <RichText className="pr-body-text" markdown={text} /> : <div className="pr-body-empty">Nothing to preview.</div>}
+        </div>
+      ) : (
+        <textarea
+          value={text}
+          placeholder={placeholder}
+          autoFocus={autoFocus}
+          rows={3}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+              e.preventDefault()
+              void submit()
+            }
+            if (e.key === 'Escape' && onCancel) onCancel()
+          }}
+        />
+      )}
       <div className="pr-comment-box-actions">
+        <button className="link-button pr-preview-toggle" aria-pressed={preview} onClick={() => setPreview((v) => !v)}>
+          {preview ? 'Edit' : 'Preview'}
+        </button>
+        <span className="pr-comment-box-hint">Markdown supported</span>
         {onCancel && (
           <button className="subtle" onClick={onCancel}>
             Cancel
@@ -61,7 +73,17 @@ export function CommentBox({
   )
 }
 
-export function CommentView({ author, createdAt, body }: { author: string; createdAt: string; body: string }): JSX.Element {
+export function CommentView({
+  author,
+  createdAt,
+  body,
+  bodyHtml
+}: {
+  author: string
+  createdAt: string
+  body: string
+  bodyHtml?: string
+}): JSX.Element {
   return (
     <div className="pr-comment">
       <div className="pr-comment-head">
@@ -69,7 +91,7 @@ export function CommentView({ author, createdAt, body }: { author: string; creat
         <span className="pr-comment-author">{author}</span>
         <span className="pr-comment-time">{createdAt ? timeAgo(createdAt) : ''}</span>
       </div>
-      <div className="pr-body-text">{body}</div>
+      {(body.trim() || bodyHtml) && <RichText className="pr-body-text" markdown={body} html={bodyHtml} />}
     </div>
   )
 }
@@ -172,7 +194,7 @@ export function DraftView({
           Delete
         </button>
       </div>
-      <div className="pr-body-text">{draft.body}</div>
+      <RichText className="pr-body-text" markdown={draft.body} />
     </div>
   )
 }

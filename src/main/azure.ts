@@ -54,7 +54,7 @@ export interface AzureAccess {
 
 const seg = encodeURIComponent
 
-function authorization(token: string): string {
+export function authorization(token: string): string {
   return `Basic ${Buffer.from(`:${token}`).toString('base64')}`
 }
 
@@ -660,7 +660,12 @@ export async function azurePullRequestDetail(access: AzureAccess, repoPath: stri
   }
 }
 
-const VOTE: Record<SubmitReviewInput['event'], number | null> = { APPROVE: 10, REQUEST_CHANGES: -5, COMMENT: null }
+const VOTE: Record<SubmitReviewInput['event'], number | null> = {
+  APPROVE: 10,
+  REQUEST_CHANGES: -5,
+  REJECT: -10,
+  COMMENT: null
+}
 
 function newThread(content: string, context?: AzThread['threadContext']): Record<string, unknown> {
   return {
@@ -672,8 +677,8 @@ function newThread(content: string, context?: AzThread['threadContext']): Record
 
 /**
  * Sends a review: every drafted line comment as its own thread, the summary
- * as a comment, then the vote (approve, or "waiting for author" for
- * requested changes).
+ * as a comment, then the vote (approve, "waiting for author" for
+ * requested changes, or reject).
  */
 export async function azureSubmitReview(access: AzureAccess, id: number, input: SubmitReviewInput): Promise<void> {
   const threads = repoApi(access.repo, `pullRequests/${id}/threads`)

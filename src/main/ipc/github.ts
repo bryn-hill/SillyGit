@@ -5,6 +5,7 @@ import * as issueWork from '../issueWork'
 import * as jira from '../jira'
 import * as launchpad from '../launchpad'
 import * as prReview from '../prReview'
+import { fetchPrImage } from '../prImages'
 import * as prCheckout from '../prCheckout'
 import type { PullRequestHead } from '../../shared/prCheckout'
 import * as createPr from '../createPullRequest'
@@ -65,6 +66,8 @@ export function registerGithubHandlers(): void {
   ipcMain.handle('pr:submit-review', (_e, repoPath: string, number: number, input: SubmitReviewInput) =>
     wrap(() => prReview.submitReview(repoPath, number, input))
   )
+
+  ipcMain.handle('pr:image', (_e, url: string) => wrap(() => fetchPrImage(url)))
 
   ipcMain.handle('pr:add-comment', (_e, repoPath: string, number: number, body: string) =>
     wrap(() => prReview.addComment(repoPath, number, body))
