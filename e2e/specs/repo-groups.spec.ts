@@ -51,6 +51,17 @@ test('switches the tab bar between repo groups, each keeping its own tabs', asyn
     await sillygit.tabs.expectNames([repo.name, api.name])
     await sillygit.tabs.expectActive(repo.name)
 
+    // Launchpad stays up across a group switch, with the group's tab ready behind it.
+    await sillygit.tabs.launchpad.click()
+    await groups.pressShortcut(2)
+    await groups.expectActive('Personal')
+    await expect(sillygit.tabs.launchpad).toHaveAttribute('aria-selected', 'true')
+    await sillygit.tabs.expectNames([side.name])
+    await groups.pressShortcut(1)
+    await expect(sillygit.tabs.launchpad).toHaveAttribute('aria-selected', 'true')
+    await sillygit.tabs.tab(repo.name).click()
+    await sillygit.tabs.expectActive(repo.name)
+
     // Ctrl+Tab stays inside the group.
     await sillygit.page.keyboard.press('Control+Tab')
     await sillygit.tabs.expectActive(api.name)
