@@ -36,6 +36,7 @@ If you look after several projects, put their repositories in groups, such as *W
 Each group keeps its own tabs: switching back brings back the tab you were on. A group with no open tabs opens its first repository.
 
 - **Make a group:** click the pill and choose **New group…**. From **All repos**, the new group takes every open tab that isn't in a group yet.
+- **Add many at once:** **Add repositories…** in the pill's menu lets you pick several folders, or one folder full of repositories, and tick the ones to add to the group. See [Repositories](help:remotes-prs/repository-overview).
 - **Opening a repository inside a group** adds it to that group. Opening one that belongs to another group switches to that group.
 - **Edit groups…** opens the [Repositories](help:remotes-prs/repository-overview) page, where you can rename, reorder and delete groups, move repositories between them, and click a group's dot to change its colour.
 

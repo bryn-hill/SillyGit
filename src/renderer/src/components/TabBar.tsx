@@ -18,6 +18,8 @@ interface Props {
   onSwitchGroup: (name: string | null) => void
   onCreateGroup: (name: string) => Promise<string | null>
   onEditGroups: () => void
+  /** Opens the Add repositories dialog, for adding many at once. */
+  onAddRepos: () => void
   pinned: string[]
   activeTab: string | null
   launchpadActive: boolean
@@ -99,6 +101,7 @@ export default function TabBar({
   onSwitchGroup,
   onCreateGroup,
   onEditGroups,
+  onAddRepos,
   pinned,
   activeTab,
   launchpadActive,
@@ -290,6 +293,7 @@ export default function TabBar({
         onSwitch={onSwitchGroup}
         onCreate={onCreateGroup}
         onEdit={onEditGroups}
+        onAddRepos={onAddRepos}
       />
       <button
         className="tab-bar-button"

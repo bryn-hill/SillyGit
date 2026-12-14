@@ -154,6 +154,7 @@ describe('workspace repos', () => {
     expect(await settings.addWorkspaceRepo('/a')).toEqual(['/a', '/b'])
     expect(await settings.removeWorkspaceRepo('/a')).toEqual(['/b'])
     expect(await settings.getWorkspaceRepos()).toEqual(['/b'])
+    expect(await settings.addWorkspaceRepos(['/c', '/b', '/d'])).toEqual(['/b', '/c', '/d'])
   })
 })
 

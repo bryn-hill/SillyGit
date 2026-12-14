@@ -95,10 +95,12 @@ export default function MainArea({
   )
   const overview = view.showOverview && (
     <RepoOverview
+      key={tabs.reposAdded}
       openRepos={tabs.tabs}
       activeRepo={repoPath}
       groups={tabs.groups}
       onSaveGroups={tabs.saveGroups}
+      onAddRepos={() => void tabs.openAddRepos()}
       onClose={() => view.setShowOverview(false)}
       onOpenRepo={(path) => void tabs.openRecentRepo(path)}
     />

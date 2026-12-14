@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import { groupOf, moveRepoToGroup, tabsInGroup, type RepoGroup } from '../../../shared/repoOverview'
 import type { SavedLayout, SavedSession } from '../../../shared/types'
+import type { AddReposChoice } from '../components/AddReposDialog'
 import { cycleTab, moveTab, openTab, tabAfterClosing, togglePinnedTab } from '../lib/tabs'
 import type { GitRunner } from './useGitRunner'
 import type { MainView } from './useMainView'
@@ -45,6 +46,10 @@ export function useTabs({
   // The group picked in the switcher (null: all repos), and each group's last active tab ('' for all repos).
   const [activeGroup, setActiveGroup] = useState<string | null>(null)
   const [groupTabs, setGroupTabs] = useState<Record<string, string>>({})
+  // The Add repositories dialog: the repos found so far and the ones already known.
+  const [adding, setAdding] = useState<{ found: string[]; known: string[] } | null>(null)
+  // Bumped when repos are added in bulk, so the Repositories page reloads its list.
+  const [reposAdded, setReposAdded] = useState(0)
   // A picked group that has since been deleted shows all repos.
   const group = activeGroup !== null && groups.some((g) => g.name === activeGroup) ? activeGroup : null
   const visibleTabs = tabsInGroup(tabs, groups, group)
@@ -213,6 +218,43 @@ export function useTabs({
     return null
   }
 
+  /** Asks for folders and resolves to the git repos in or under them. */
+  const pickRepos = async (): Promise<string[]> => {
+    const folders = await window.api.pickFolders()
+    return folders.length > 0 ? window.api.findRepos(folders) : []
+  }
+
+  /** Picks folders (several at once, or one that holds many repos) and offers their repos to add. */
+  const openAddRepos = async (): Promise<void> => {
+    const folders = await window.api.pickFolders()
+    if (folders.length === 0) return
+    const [found, workspace] = await Promise.all([window.api.findRepos(folders), window.api.getWorkspaceRepos()])
+    setAdding({ found, known: [...new Set([...tabs, ...workspace, ...groups.flatMap((g) => g.repos)])] })
+  }
+
+  /**
+   * Adds repos to the Repositories page (and Launchpad), into `group` if one
+   * is given (made if new), and opens them as tabs if asked. Returns the error, if any.
+   */
+  const addRepos = async ({ repos, group: into, openAsTabs }: AddReposChoice): Promise<string | null> => {
+    const res = await window.api.addWorkspaceRepos(repos)
+    if (!res.ok) return res.error
+    if (into !== null) {
+      let next = groups.some((g) => g.name === into) ? groups : [...groups, { name: into, repos: [] }]
+      for (const r of repos) next = moveRepoToGroup(next, r, into)
+      const error = await saveGroups(next)
+      if (error) return error
+    }
+    setReposAdded((n) => n + 1)
+    if (openAsTabs && repos.length > 0) {
+      setTabs((current) => [...current, ...repos.filter((r) => !current.includes(r))])
+      if (into !== null) setActiveGroup(into)
+      // null: they're in the group already, which this render's groups may not show yet.
+      void openRecentRepo(repos[0], false, null)
+    }
+    return null
+  }
+
   /** Opens the clone dialog: a URL, or a repo from a signed-in account. */
   const clone = (): void => setCloneOpen(true)
 
@@ -275,6 +317,12 @@ export function useTabs({
     switchGroupByNumber,
     createGroup,
     recentRepos,
+    adding,
+    reposAdded,
+    openAddRepos,
+    pickRepos,
+    addRepos,
+    closeAddRepos: () => setAdding(null),
     openRepo,
     openFolder,
     openRecentRepo,

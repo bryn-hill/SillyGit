@@ -4,6 +4,10 @@ type Wrapped<T> = Promise<{ ok: true; data: T } | { ok: false; error: string }>
 
 const api = {
   openRepoDialog: (): Promise<string | null> => ipcRenderer.invoke('repo:open-dialog'),
+  /** Asks for any number of folders; empty when cancelled. */
+  pickFolders: (): Promise<string[]> => ipcRenderer.invoke('repo:pick-folders'),
+  /** The git repos in `folders`: each one that is a repo, else the repos up to two levels inside it. */
+  findRepos: (folders: string[]): Promise<string[]> => ipcRenderer.invoke('repo:find-repos', folders),
   isGitRepo: (repoPath: string): Promise<boolean> => ipcRenderer.invoke('repo:is-git-repo', repoPath),
   initRepo: (repoPath: string): Wrapped<void> => ipcRenderer.invoke('repo:init', repoPath),
 
@@ -691,6 +695,8 @@ const api = {
   getWorkspaceRepos: (): Promise<string[]> => ipcRenderer.invoke('settings:get-workspace-repos'),
   addWorkspaceRepo: (repoPath: string): Wrapped<string[]> =>
     ipcRenderer.invoke('settings:add-workspace-repo', repoPath),
+  addWorkspaceRepos: (repoPaths: string[]): Wrapped<string[]> =>
+    ipcRenderer.invoke('settings:add-workspace-repos', repoPaths),
   removeWorkspaceRepo: (repoPath: string): Wrapped<string[]> =>
     ipcRenderer.invoke('settings:remove-workspace-repo', repoPath),
   /** The repository overview's groups. */

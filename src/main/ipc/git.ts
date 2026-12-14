@@ -10,6 +10,7 @@ import type { PullMode, StashPushOptions } from '../../shared/types'
 import type { PushOptions } from '../../shared/push'
 import type { CommitSearch, GraphFilter } from '../../shared/historySearch'
 import { getGraphScope } from '../settings'
+import { findRepos } from '../findRepos'
 import { wrap } from './wrap'
 
 /** Working tree, commits, history, stashes, remotes sync, tags and patches. */
@@ -21,6 +22,18 @@ export function registerGitHandlers(): void {
     if (result.canceled || result.filePaths.length === 0) return null
     return result.filePaths[0]
   })
+
+  // Several folders at once, for adding many repos (Add repositories dialog).
+  ipcMain.handle('repo:pick-folders', async () => {
+    const result = await dialog.showOpenDialog({
+      title: 'Choose repositories, or folders that hold them',
+      buttonLabel: 'Choose',
+      properties: ['openDirectory', 'multiSelections']
+    })
+    return result.canceled ? [] : result.filePaths
+  })
+
+  ipcMain.handle('repo:find-repos', (_e, folders: string[]) => findRepos(folders))
 
   ipcMain.handle('repo:is-git-repo', (_e, repoPath: string) => git.isGitRepo(repoPath))
 

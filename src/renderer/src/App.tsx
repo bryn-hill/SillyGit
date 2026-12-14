@@ -22,6 +22,7 @@ import StashDialog from './components/StashDialog'
 import CreatePullRequestDialog from './components/CreatePullRequestDialog'
 import GitFlowSetupDialog from './components/GitFlowSetupDialog'
 import CloneDialog from './components/CloneDialog'
+import AddReposDialog from './components/AddReposDialog'
 import PublishRepoDialog from './components/PublishRepoDialog'
 import PushDialog from './components/PushDialog'
 import { defaultPushTarget } from '../../shared/push'
@@ -187,6 +188,7 @@ export default function App(): JSX.Element {
       dialogs.showActivity ||
       dialogs.showPublish ||
       tabs.cloneOpen ||
+      !!tabs.adding ||
       helpOpen,
     paletteOpen: dialogs.palette !== null,
     repoOpen: !!repoPath,
@@ -224,6 +226,7 @@ export default function App(): JSX.Element {
           onSwitchGroup={tabs.switchGroup}
           onCreateGroup={tabs.createGroup}
           onEditGroups={() => view.setShowOverview(true)}
+          onAddRepos={() => void tabs.openAddRepos()}
           pinned={tabs.pinnedTabs}
           activeTab={repoPath}
           launchpadActive={view.showLaunchpad}
@@ -372,6 +375,17 @@ export default function App(): JSX.Element {
             />
           )}
         </div>
+        {tabs.adding && (
+          <AddReposDialog
+            found={tabs.adding.found}
+            known={tabs.adding.known}
+            groups={tabs.groups}
+            activeGroup={tabs.activeGroup}
+            onPickMore={tabs.pickRepos}
+            onAdd={tabs.addRepos}
+            onClose={tabs.closeAddRepos}
+          />
+        )}
         {cleanup.dialogOpen && repoPath && (
           <BranchCleanupDialog
             repoPath={repoPath}

@@ -30,6 +30,15 @@ export function registerSettingsHandlers(): void {
     })
   )
 
+  ipcMain.handle('settings:add-workspace-repos', (_e, repoPaths: string[]) =>
+    wrap(async () => {
+      const isRepo = await Promise.all(repoPaths.map((p) => git.isGitRepo(p)))
+      const bad = repoPaths.filter((_, i) => !isRepo[i])
+      if (bad.length > 0) throw new Error(`Not a git repository: ${bad.join(', ')}`)
+      return settings.addWorkspaceRepos(repoPaths)
+    })
+  )
+
   ipcMain.handle('settings:remove-workspace-repo', (_e, repoPath: string) =>
     wrap(() => settings.removeWorkspaceRepo(repoPath))
   )

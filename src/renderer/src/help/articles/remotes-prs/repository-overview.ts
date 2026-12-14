@@ -5,7 +5,7 @@ const article: HelpArticle = {
   title: 'See all your repositories at once',
   category: 'remotes-prs',
   summary: 'The Repositories tab lists every repository you work on, in your own groups, with its branch, commits to push or pull and uncommitted changes.',
-  keywords: ['overview', 'repositories', 'repos', 'groups', 'fetch all', 'dashboard', 'workspace', 'ahead', 'behind', 'status'],
+  keywords: ['overview', 'repositories', 'repos', 'groups', 'fetch all', 'dashboard', 'workspace', 'ahead', 'behind', 'status', 'add', 'import', 'many', 'folder', 'bulk'],
   related: ['remotes-prs/launchpad', 'remotes-prs/push-pull-fetch', 'getting-started/open-a-repository'],
   body: `Click the **Repositories** tab next to **Launchpad** in the tab bar, or pick **Open repository overview** in the command palette.
 
@@ -27,7 +27,7 @@ The same groups drive the group pill at the left of the tab bar, which shows one
 
 **Fetch all** fetches every repository in the list, a few at a time, then refreshes the counts. Each row and each group also has its own **Fetch** button. A fetch that fails says so on its row; hover over it for git's message.
 
-**+ Add repo** lists a repository here (and in Launchpad) without opening a tab for it. The **×** on a row takes it out again; repositories open in tabs stay listed until you close the tab.
+**+ Add repos** lists repositories here (and in Launchpad) without opening tabs for them. Pick several folders at once (Cmd-click or Shift-click in the folder picker), or pick a folder that holds many repositories: SillyGit finds every repository in it, up to two folders down, and lists them with a tick box each. Choose a group for them (or make a new one) and, if you like, open them all as tabs. Repositories you already have are listed but not ticked. The **×** on a row takes it out again; repositories open in tabs stay listed until you close the tab.
 
 ## Example
 

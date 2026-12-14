@@ -24,6 +24,8 @@ interface Props {
   groups: RepoGroup[]
   /** Saves the groups and returns the error, if any; `renamed` names a group that was renamed. */
   onSaveGroups: (next: RepoGroup[], renamed?: { from: string; to: string }) => Promise<string | null>
+  /** Opens the Add repositories dialog (several folders, or a folder of repos). */
+  onAddRepos: () => void
 }
 
 // Fetches at once during Fetch all; more just queue on the network.
@@ -37,7 +39,15 @@ const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' :
  * overview's own groups), each with its branch, ahead/behind and uncommitted
  * changes, sorted into the user's groups. Fetch all fetches every one.
  */
-export default function RepoOverview({ openRepos, activeRepo, onClose, onOpenRepo, groups, onSaveGroups }: Props): JSX.Element {
+export default function RepoOverview({
+  openRepos,
+  activeRepo,
+  onClose,
+  onOpenRepo,
+  groups,
+  onSaveGroups,
+  onAddRepos
+}: Props): JSX.Element {
   const [workspace, setWorkspace] = useState<string[] | null>(null)
   const [entries, setEntries] = useState<Map<string, RepoOverviewEntry>>(new Map())
   // The request the last answer was for; loading until it's the current one.
@@ -102,18 +112,6 @@ export default function RepoOverview({ openRepos, activeRepo, onClose, onOpenRep
   const fetchAll = (): void => {
     const readable = (repos ?? []).filter((path) => entries.get(path)?.ok && !fetching.has(path))
     if (readable.length > 0) void fetchRepos(readable)
-  }
-
-  const addRepo = async (): Promise<void> => {
-    const picked = await window.api.openRepoDialog()
-    if (!picked) return
-    const res = await window.api.addWorkspaceRepo(picked)
-    if (!res.ok) {
-      setError(res.error)
-      return
-    }
-    setError(null)
-    setWorkspace(res.data)
   }
 
   const removeRepo = async (path: string): Promise<void> => {
@@ -311,8 +309,8 @@ export default function RepoOverview({ openRepos, activeRepo, onClose, onOpenRep
           <span>Repositories</span>
           {repos && <span className="launchpad-subtitle">{repos.length === 1 ? '1 repository' : `${repos.length} repositories`}</span>}
         </div>
-        <button className="subtle" onClick={() => void addRepo()}>
-          + Add repo
+        <button className="subtle" onClick={onAddRepos} title="Pick repositories, or a folder that holds many">
+          + Add repos
         </button>
         <button className="subtle" onClick={() => setNewGroupName('')} disabled={newGroupName !== null}>
           + New group
