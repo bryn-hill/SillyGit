@@ -97,6 +97,8 @@ export default function MainArea({
     <RepoOverview
       openRepos={tabs.tabs}
       activeRepo={repoPath}
+      groups={tabs.groups}
+      onSaveGroups={tabs.saveGroups}
       onClose={() => view.setShowOverview(false)}
       onOpenRepo={(path) => void tabs.openRecentRepo(path)}
     />

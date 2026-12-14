@@ -40,7 +40,7 @@ export function registerSettingsHandlers(): void {
   ipcMain.handle('overview:status', (_e, repoPaths: string[]) => git.repoOverview(repoPaths))
 
   ipcMain.handle('session:get', async (): Promise<SavedSession> => {
-    const { lastRepo, recentRepos, openTabs, pinnedTabs, layout } = await settings.getLastSession()
+    const { lastRepo, recentRepos, openTabs, pinnedTabs, activeGroup, groupTabs, layout } = await settings.getLastSession()
     const exists = await Promise.all(recentRepos.map((p) => git.isGitRepo(p)))
     const tabExists = await Promise.all(openTabs.map((p) => git.isGitRepo(p)))
     const lastRepoExists = !!lastRepo && (await git.isGitRepo(lastRepo))
@@ -52,6 +52,8 @@ export function registerSettingsHandlers(): void {
       recentRepos: recentRepos.filter((_, i) => exists[i]),
       openTabs: lastRepoExists && !tabs.includes(lastRepo) ? [...tabs, lastRepo] : tabs,
       pinnedTabs: pinnedTabs.filter((p) => tabs.includes(p)),
+      activeGroup,
+      groupTabs,
       layout
     }
   })

@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState, type JSX } from 'react'
 import {
+  groupColor,
   groupedSections,
   knownRepos,
   moveRepoToGroup,
+  nextGroupColor,
   type RepoGroup,
   type RepoOverviewEntry
 } from '../../../shared/repoOverview'
@@ -18,6 +20,10 @@ interface Props {
   onClose: () => void
   /** Opens (or switches to) a repo's tab. */
   onOpenRepo: (path: string) => void
+  /** The user's repo groups, shared with the tab strip's group switcher. */
+  groups: RepoGroup[]
+  /** Saves the groups and returns the error, if any; `renamed` names a group that was renamed. */
+  onSaveGroups: (next: RepoGroup[], renamed?: { from: string; to: string }) => Promise<string | null>
 }
 
 // Fetches at once during Fetch all; more just queue on the network.
@@ -31,9 +37,8 @@ const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' :
  * overview's own groups), each with its branch, ahead/behind and uncommitted
  * changes, sorted into the user's groups. Fetch all fetches every one.
  */
-export default function RepoOverview({ openRepos, activeRepo, onClose, onOpenRepo }: Props): JSX.Element {
+export default function RepoOverview({ openRepos, activeRepo, onClose, onOpenRepo, groups, onSaveGroups }: Props): JSX.Element {
   const [workspace, setWorkspace] = useState<string[] | null>(null)
-  const [groups, setGroups] = useState<RepoGroup[] | null>(null)
   const [entries, setEntries] = useState<Map<string, RepoOverviewEntry>>(new Map())
   // The request the last answer was for; loading until it's the current one.
   const [answered, setAnswered] = useState<string | null>(null)
@@ -45,14 +50,11 @@ export default function RepoOverview({ openRepos, activeRepo, onClose, onOpenRep
   const [renaming, setRenaming] = useState<{ from: string; to: string } | null>(null)
 
   useEffect(() => {
-    void Promise.all([window.api.getWorkspaceRepos(), window.api.getRepoGroups()]).then(([repos, saved]) => {
-      setWorkspace(repos)
-      setGroups(saved)
-    })
+    void window.api.getWorkspaceRepos().then(setWorkspace)
   }, [])
 
   const repos = useMemo(
-    () => (workspace && groups ? knownRepos(openRepos, workspace, groups) : null),
+    () => (workspace ? knownRepos(openRepos, workspace, groups) : null),
     [openRepos, workspace, groups]
   )
   const request = repos ? `${reloads}\0${repos.join('\0')}` : null
@@ -73,13 +75,8 @@ export default function RepoOverview({ openRepos, activeRepo, onClose, onOpenRep
 
   const reload = (): void => setReloads((n) => n + 1)
 
-  const saveGroups = async (next: RepoGroup[]): Promise<void> => {
-    setGroups(next)
-    const res = await window.api.setRepoGroups(next)
-    if (res.ok) {
-      setGroups(res.data)
-      setError(null)
-    } else setError(res.error)
+  const saveGroups = async (next: RepoGroup[], renamed?: { from: string; to: string }): Promise<void> => {
+    setError(await onSaveGroups(next, renamed))
   }
 
   const fetchRepos = async (paths: string[]): Promise<void> => {
@@ -120,7 +117,7 @@ export default function RepoOverview({ openRepos, activeRepo, onClose, onOpenRep
   }
 
   const removeRepo = async (path: string): Promise<void> => {
-    if (groups?.some((g) => g.repos.includes(path))) await saveGroups(moveRepoToGroup(groups, path, null))
+    if (groups.some((g) => g.repos.includes(path))) await saveGroups(moveRepoToGroup(groups, path, null))
     if (workspace?.includes(path)) {
       const res = await window.api.removeWorkspaceRepo(path)
       if (res.ok) setWorkspace(res.data)
@@ -130,7 +127,7 @@ export default function RepoOverview({ openRepos, activeRepo, onClose, onOpenRep
   const createGroup = (): void => {
     const name = newGroupName?.trim()
     setNewGroupName(null)
-    if (!name || !groups) return
+    if (!name) return
     if (groups.some((g) => g.name.toLowerCase() === name.toLowerCase())) {
       setError(`There's already a group called "${name}".`)
       return
@@ -139,7 +136,7 @@ export default function RepoOverview({ openRepos, activeRepo, onClose, onOpenRep
   }
 
   const renameGroup = (): void => {
-    if (!renaming || !groups) return
+    if (!renaming) return
     const to = renaming.to.trim()
     setRenaming(null)
     if (!to || to === renaming.from) return
@@ -147,15 +144,17 @@ export default function RepoOverview({ openRepos, activeRepo, onClose, onOpenRep
       setError(`There's already a group called "${to}".`)
       return
     }
-    void saveGroups(groups.map((g) => (g.name === renaming.from ? { ...g, name: to } : g)))
+    void saveGroups(
+      groups.map((g) => (g.name === renaming.from ? { ...g, name: to } : g)),
+      { from: renaming.from, to }
+    )
   }
 
   const deleteGroup = (name: string): void => {
-    if (groups) void saveGroups(groups.filter((g) => g.name !== name))
+    void saveGroups(groups.filter((g) => g.name !== name))
   }
 
   const moveGroup = (name: string, by: -1 | 1): void => {
-    if (!groups) return
     const i = groups.findIndex((g) => g.name === name)
     const j = i + by
     if (i < 0 || j < 0 || j >= groups.length) return
@@ -164,10 +163,14 @@ export default function RepoOverview({ openRepos, activeRepo, onClose, onOpenRep
     void saveGroups(next)
   }
 
-  const sections = repos && groups ? groupedSections(repos, groups) : []
+  const cycleColor = (name: string): void => {
+    void saveGroups(groups.map((g, i) => (g.name === name ? { ...g, color: nextGroupColor(groupColor(g, i)) } : g)))
+  }
+
+  const sections = repos ? groupedSections(repos, groups) : []
   const groupOptions = [
     { value: '', label: 'No group' },
-    ...(groups ?? []).map((g) => ({ value: g.name, label: g.name }))
+    ...groups.map((g) => ({ value: g.name, label: g.name }))
   ]
 
   const renderGroupActions = (name: string, paths: string[], index: number): JSX.Element => (
@@ -186,7 +189,7 @@ export default function RepoOverview({ openRepos, activeRepo, onClose, onOpenRep
       <button
         className="subtle"
         onClick={() => moveGroup(name, 1)}
-        disabled={index === (groups?.length ?? 0) - 1}
+        disabled={index === groups.length - 1}
         aria-label={`Move ${name} down`}
       >
         ↓
@@ -270,7 +273,7 @@ export default function RepoOverview({ openRepos, activeRepo, onClose, onOpenRep
           <Select
             value={group ?? ''}
             options={groupOptions}
-            onChange={(name) => groups && void saveGroups(moveRepoToGroup(groups, path, name || null))}
+            onChange={(name) => void saveGroups(moveRepoToGroup(groups, path, name || null))}
             aria-label={`Group for ${repoDisplayName(path)}`}
             className="repo-overview-group-select"
             variant="ghost"
@@ -311,7 +314,7 @@ export default function RepoOverview({ openRepos, activeRepo, onClose, onOpenRep
         <button className="subtle" onClick={() => void addRepo()}>
           + Add repo
         </button>
-        <button className="subtle" onClick={() => setNewGroupName('')} disabled={newGroupName !== null || !groups}>
+        <button className="subtle" onClick={() => setNewGroupName('')} disabled={newGroupName !== null}>
           + New group
         </button>
         <button onClick={fetchAll} disabled={!repos || repos.length === 0 || fetching.size > 0}>
@@ -356,8 +359,22 @@ export default function RepoOverview({ openRepos, activeRepo, onClose, onOpenRep
         )}
         {sections.map((section, i) => (
           <section key={section.name ?? '\0ungrouped'} className="repo-overview-group" aria-label={section.name ?? 'Not in a group'}>
-            {(section.name !== null || (groups?.length ?? 0) > 0) && (
+            {(section.name !== null || groups.length > 0) && (
               <div className="launchpad-bucket-header repo-overview-group-header">
+                {section.name !== null && (
+                  <button
+                    className="group-dot-button"
+                    onClick={() => cycleColor(section.name as string)}
+                    title="Change colour"
+                    aria-label={`Change ${section.name}'s colour`}
+                  >
+                    <span
+                      className="group-dot"
+                      style={{ background: `var(--${groupColor(groups[i], i)})` }}
+                      data-color={groupColor(groups[i], i)}
+                    />
+                  </button>
+                )}
                 {renaming && renaming.from === section.name ? (
                   <form
                     onSubmit={(e) => {

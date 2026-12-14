@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { groupedSections, knownRepos, moveRepoToGroup, normalizeRepoGroups, parseStatusSummary } from './repoOverview'
+import {
+  groupColor,
+  groupedSections,
+  knownRepos,
+  moveRepoToGroup,
+  nextGroupColor,
+  normalizeRepoGroups,
+  parseStatusSummary,
+  tabsInGroup
+} from './repoOverview'
 
 describe('parseStatusSummary', () => {
   it('reads the branch, upstream, ahead/behind and change counts', () => {
@@ -103,5 +112,34 @@ describe('moveRepoToGroup', () => {
       { name: 'A', repos: ['/1', '/2'] },
       { name: 'B', repos: [] }
     ])
+  })
+})
+
+describe('group colours and tabs', () => {
+  it('keeps a known colour and drops an unknown one', () => {
+    expect(
+      normalizeRepoGroups([
+        { name: 'A', repos: [], color: 'green' },
+        { name: 'B', repos: [], color: 'beige' }
+      ])
+    ).toEqual([
+      { name: 'A', repos: [], color: 'green' },
+      { name: 'B', repos: [] }
+    ])
+  })
+
+  it('hands out colours by position and cycles them', () => {
+    expect(groupColor({ name: 'A', repos: [] }, 0)).toBe('purple')
+    expect(groupColor({ name: 'A', repos: [] }, 8)).toBe('green')
+    expect(groupColor({ name: 'A', repos: [], color: 'cyan' }, 0)).toBe('cyan')
+    expect(nextGroupColor('red')).toBe('purple')
+  })
+
+  it('shows only the picked group, or every tab for all repos or a missing group', () => {
+    const groups = [{ name: 'Work', repos: ['/w2', '/w1'] }]
+    const tabs = ['/p', '/w1', '/w2']
+    expect(tabsInGroup(tabs, groups, 'Work')).toEqual(['/w1', '/w2'])
+    expect(tabsInGroup(tabs, groups, null)).toEqual(tabs)
+    expect(tabsInGroup(tabs, groups, 'Gone')).toEqual(tabs)
   })
 })

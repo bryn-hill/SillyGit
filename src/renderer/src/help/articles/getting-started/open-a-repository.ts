@@ -5,7 +5,7 @@ const article: HelpArticle = {
   title: 'Open, clone and switch repositories',
   category: 'getting-started',
   summary: 'Open repositories in tabs, clone new ones, pin favourites and come back to where you left off.',
-  keywords: ['open', 'clone', 'tabs', 'repository', 'repo', 'recent', 'pin', 'session', 'restore', 'folder'],
+  keywords: ['open', 'clone', 'tabs', 'repository', 'repo', 'recent', 'pin', 'session', 'restore', 'folder', 'groups', 'work', 'personal', 'projects'],
   related: [
     'remotes-prs/publish-repository',
     'getting-started/command-line',
@@ -29,6 +29,16 @@ const article: HelpArticle = {
 - Middle-click or click **×** to close a tab.
 - The **Launchpad** tab shows pull requests and issues across all your open repositories. See [Launchpad](help:remotes-prs/launchpad).
 
+## Repo groups
+
+If you look after several projects, put their repositories in groups, such as *Work*, *Personal* or one per client. The pill at the left of the tab bar names the group you're in, and the tab bar only shows that group's tabs. Click the pill to switch group, or press **Option+Cmd+1** to **9**. **All repos** (**Option+Cmd+0**) shows every open tab, grouped or not.
+
+Each group keeps its own tabs: switching back brings back the tab you were on. A group with no open tabs opens its first repository.
+
+- **Make a group:** click the pill and choose **New group…**. From **All repos**, the new group takes every open tab that isn't in a group yet.
+- **Opening a repository inside a group** adds it to that group. Opening one that belongs to another group switches to that group.
+- **Edit groups…** opens the [Repositories](help:remotes-prs/repository-overview) page, where you can rename, reorder and delete groups, move repositories between them, and click a group's dot to change its colour.
+
 ## Shortcuts
 
 | Keys | What it does |
@@ -37,10 +47,14 @@ const article: HelpArticle = {
 | Ctrl+Tab, Ctrl+Shift+Tab | Next or previous tab |
 | Cmd+Shift+[ and ] | Previous or next tab |
 | Cmd+1 to Cmd+8 | Go to that tab; Cmd+9 goes to the last |
+| Option+Cmd+1 to 9 | Switch to that repo group |
+| Option+Cmd+0 | Show all repos |
 
 ## Example
 
-You work on an API and a web app at the same time. Open both with **Cmd+T**, right-click each tab and choose **Pin**. Tomorrow both are open again when SillyGit starts, and **Cmd+1** / **Cmd+2** jump between them.`
+You work on an API and a web app at the same time. Open both with **Cmd+T**, right-click each tab and choose **Pin**. Tomorrow both are open again when SillyGit starts, and **Cmd+1** / **Cmd+2** jump between them.
+
+In the evening you click the pill, choose **New group…** and call it *Work*: the API and web app go into it. Make a *Personal* group for your side projects the same way. Now **Option+Cmd+1** gives you just the work tabs and **Option+Cmd+2** just the personal ones.`
 }
 
 export default article

@@ -19,7 +19,9 @@ Click a repository's name to open it in a tab.
 
 ## Groups
 
-Click **+ New group** and give it a name, such as *Work* or *Side projects*. Then use the group menu on each row to move a repository into a group. Groups can be renamed, moved up or down, and deleted; deleting a group keeps its repositories listed under **Not in a group**.
+Click **+ New group** and give it a name, such as *Work* or *Side projects*. Then use the group menu on each row to move a repository into a group. Groups can be renamed, moved up or down, and deleted; deleting a group keeps its repositories listed under **Not in a group**. Click the dot by a group's name to change its colour.
+
+The same groups drive the group pill at the left of the tab bar, which shows one group's tabs at a time. See [Open, clone and switch repositories](help:getting-started/open-a-repository).
 
 ## Fetching
 

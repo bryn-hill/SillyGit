@@ -21,6 +21,7 @@ const article: HelpArticle = {
 | Ctrl+Tab, Ctrl+Shift+Tab | Next or previous tab |
 | Cmd+Shift+[ and ] | Previous or next tab |
 | Cmd+1 to Cmd+9 | Go to a tab (9 is the last) |
+| Option+Cmd+1 to 9, Option+Cmd+0 | Switch repo group; 0 shows all repos |
 | Ctrl+\` | Show or hide the terminal |
 | Ctrl+Esc | Show or hide the Claude panel |
 | Esc | Leave the focused control, close a menu or dialog |

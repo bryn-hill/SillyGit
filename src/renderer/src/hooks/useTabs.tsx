@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react'
+import { groupOf, moveRepoToGroup, tabsInGroup, type RepoGroup } from '../../../shared/repoOverview'
 import type { SavedLayout, SavedSession } from '../../../shared/types'
 import { cycleTab, moveTab, openTab, tabAfterClosing, togglePinnedTab } from '../lib/tabs'
 import type { GitRunner } from './useGitRunner'
@@ -9,6 +10,10 @@ import type { Repo } from './useRepo'
  * Repo tabs and the recent repos list: opening, cloning, switching, closing,
  * pinning and reordering them, and reopening the last session on launch.
  * `showRepo` puts a repo up in the main area.
+ *
+ * Also the repo groups (Work, Personal…): the tab strip shows the open tabs
+ * of the picked group, or every tab when none is picked, and each group
+ * remembers which of its tabs was last active.
  */
 export function useTabs({
   repo,
@@ -36,18 +41,29 @@ export function useTabs({
   // defaults never overwrite it.
   const [sessionRestored, setSessionRestored] = useState(false)
   const [cloneOpen, setCloneOpen] = useState(false)
+  const [groups, setGroups] = useState<RepoGroup[]>([])
+  // The group picked in the switcher (null: all repos), and each group's last active tab ('' for all repos).
+  const [activeGroup, setActiveGroup] = useState<string | null>(null)
+  const [groupTabs, setGroupTabs] = useState<Record<string, string>>({})
+  // A picked group that has since been deleted shows all repos.
+  const group = activeGroup !== null && groups.some((g) => g.name === activeGroup) ? activeGroup : null
+  const visibleTabs = tabsInGroup(tabs, groups, group)
 
   // Saved straight away (tabs change rarely) so a quick quit never loses one.
   useEffect(() => {
-    if (sessionRestored) window.api.saveTabs({ openTabs: tabs, pinnedTabs, activeTab: repoPath })
-  }, [sessionRestored, tabs, pinnedTabs, repoPath])
+    if (sessionRestored)
+      window.api.saveTabs({ openTabs: tabs, pinnedTabs, activeTab: repoPath, activeGroup: group, groupTabs })
+  }, [sessionRestored, tabs, pinnedTabs, repoPath, group, groupTabs])
 
   // Reopen whatever was open when the app last quit.
-  const restoreSession = useEffectEvent((session: SavedSession) => {
+  const restoreSession = useEffectEvent((session: SavedSession, savedGroups: RepoGroup[]) => {
     restoreLayout(session.layout)
     setRecentRepos(session.recentRepos)
     setTabs(session.openTabs)
     setPinnedTabs(session.pinnedTabs)
+    setGroups(savedGroups)
+    setActiveGroup(session.activeGroup)
+    setGroupTabs(session.groupTabs)
     if (session.repoPath) showRepo(session.repoPath)
     if (session.missingRepo) {
       setNotice(`Couldn't reopen ${session.missingRepo}: the folder is gone or is no longer a git repository.`)
@@ -56,14 +72,44 @@ export function useTabs({
     setSessionRestored(true)
   })
   useEffect(() => {
-    window.api.getSession().then((session) => restoreSession(session))
+    void Promise.all([window.api.getSession(), window.api.getRepoGroups()]).then(([session, saved]) =>
+      restoreSession(session, saved)
+    )
   }, [])
+
+  /**
+   * Saves the groups, returning the error if that fails. `renamed` carries a
+   * renamed group's pick and remembered tab over to its new name.
+   */
+  const saveGroups = async (next: RepoGroup[], renamed?: { from: string; to: string }): Promise<string | null> => {
+    setGroups(next)
+    if (renamed) {
+      if (activeGroup === renamed.from) setActiveGroup(renamed.to)
+      setGroupTabs(({ [renamed.from]: tab, ...rest }) => (tab ? { ...rest, [renamed.to]: tab } : rest))
+    }
+    const res = await window.api.setRepoGroups(next)
+    if (!res.ok) return res.error
+    setGroups(res.data)
+    return null
+  }
+
+  /**
+   * Keeps the strip on a group that holds `path`: a repo from another group
+   * switches to that group, and one in no group joins `inGroup`.
+   */
+  const keepInGroup = (path: string, inGroup: string | null): void => {
+    if (inGroup === null || groups.find((g) => g.name === inGroup)?.repos.includes(path)) return
+    const owner = groupOf(groups, path)
+    if (owner) setActiveGroup(owner.name)
+    else void saveGroups(moveRepoToGroup(groups, path, inGroup))
+  }
 
   /**
    * Shows `path`: its tab if it has one, otherwise a new tab, or, with
    * `replace`, the current tab now showing `path` (unless that tab is pinned).
    */
-  const switchToRepo = async (path: string, replace = false): Promise<void> => {
+  const switchToRepo = async (path: string, replace = false, inGroup = group): Promise<void> => {
+    keepInGroup(path, inGroup)
     // The replaced tab's snapshot goes here, not in the updater below: updaters must be pure.
     const replacing = replace && !!repoPath && !pinnedTabs.includes(repoPath) && !tabs.includes(path)
     if (replacing) repo.forget(repoPath)
@@ -98,8 +144,9 @@ export function useTabs({
   }
 
   /** Opens a recent repo, in place of the current tab when `replace` is set. */
-  const openRecentRepo = async (path: string, replace = false): Promise<void> => {
+  const openRecentRepo = async (path: string, replace = false, inGroup = group): Promise<void> => {
     if (path === repoPath) {
+      keepInGroup(path, inGroup)
       view.setShowLaunchpad(false)
       return
     }
@@ -110,7 +157,60 @@ export function useTabs({
       if (tabs.includes(path)) closeTabs([path])
       return
     }
-    await switchToRepo(path, replace)
+    await switchToRepo(path, replace, inGroup)
+  }
+
+  /**
+   * Shows the group `name` (null: all repos) with the tab it last had active,
+   * else its first open tab, else its first repo. An empty group opens the
+   * Repositories page so repos can be added to it.
+   */
+  const switchGroup = (name: string | null): void => {
+    const next = name !== null && groups.some((g) => g.name === name) ? name : null
+    if (repoPath) setGroupTabs((current) => ({ ...current, [group ?? '']: repoPath }))
+    setActiveGroup(next)
+    const shown = tabsInGroup(tabs, groups, next)
+    const remembered = groupTabs[next ?? '']
+    const target =
+      remembered && shown.includes(remembered)
+        ? remembered
+        : repoPath && shown.includes(repoPath)
+          ? repoPath
+          : (shown[0] ?? groups.find((g) => g.name === next)?.repos[0])
+    if (target) void openRecentRepo(target, false, next)
+    else {
+      showRepo(null)
+      view.setShowOverview(true)
+    }
+  }
+
+  /** The group for Option+Cmd+`n`: 1 to 9 pick a group in order, 0 all repos. */
+  const switchGroupByNumber = (n: number): void => {
+    if (n === 0) switchGroup(null)
+    else if (groups[n - 1]) switchGroup(groups[n - 1].name)
+  }
+
+  /**
+   * Adds a group called `name` and switches to it. Made from all repos, it
+   * takes the open tabs that are in no group yet. Returns the error, if any.
+   */
+  const createGroup = async (name: string): Promise<string | null> => {
+    const trimmed = name.trim()
+    if (!trimmed) return 'Give the group a name.'
+    if (groups.some((g) => g.name.toLowerCase() === trimmed.toLowerCase()))
+      return `There's already a group called "${trimmed}".`
+    const repos = group === null ? tabs.filter((t) => !groupOf(groups, t)) : []
+    const error = await saveGroups([...groups, { name: trimmed, repos }])
+    if (error) return error
+    if (repoPath) setGroupTabs((current) => ({ ...current, [group ?? '']: repoPath, [trimmed]: repoPath }))
+    setActiveGroup(trimmed)
+    // null: this render's groups don't have the new one yet, and the repo is in it already.
+    if (repoPath && !repos.includes(repoPath) && repos[0]) void openRecentRepo(repos[0], false, null)
+    else if (repos.length === 0) {
+      showRepo(null)
+      view.setShowOverview(true)
+    }
+    return null
   }
 
   /** Opens the clone dialog: a URL, or a repo from a signed-in account. */
@@ -140,7 +240,7 @@ export function useTabs({
     setTabs(tabs.filter((p) => !paths.includes(p)))
     setPinnedTabs((current) => current.filter((p) => !paths.includes(p)))
     if (repoPath && paths.includes(repoPath)) {
-      const next = tabAfterClosing(tabs, repoPath, paths)
+      const next = tabAfterClosing(visibleTabs, repoPath, paths)
       if (next) openRecentRepo(next)
       else showRepo(null)
     }
@@ -157,14 +257,23 @@ export function useTabs({
 
   /** Ctrl+Tab and friends: the tab `offset` places along, wrapping around. */
   const cycle = (offset: number): void => {
-    const next = cycleTab(tabs, repoPath, offset)
+    const next = cycleTab(visibleTabs, repoPath, offset)
     if (next) selectTab(next)
   }
 
   return {
     sessionRestored,
     tabs,
+    /** The open tabs of the picked group, or every tab for all repos. */
+    visibleTabs,
     pinnedTabs,
+    groups,
+    /** The picked group, or null for all repos. */
+    activeGroup: group,
+    saveGroups,
+    switchGroup,
+    switchGroupByNumber,
+    createGroup,
     recentRepos,
     openRepo,
     openFolder,

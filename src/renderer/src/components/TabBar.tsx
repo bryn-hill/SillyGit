@@ -1,13 +1,23 @@
 import { useEffect, useRef, useState, type JSX, type PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
+import type { RepoGroup } from '../../../shared/repoOverview'
 import ContextMenu, { type ContextMenuItem } from './ContextMenu'
+import GroupSwitcher from './GroupSwitcher'
 import { BranchIcon, FolderIcon, LaunchpadIcon, OverviewIcon } from './topBar/icons'
 import { repoDisplayName } from '../lib/repoName'
 import { MOD } from '../lib/shortcuts'
 
 interface Props {
-  /** Open repos in tab order, pinned ones first. */
+  /** The open repos the strip shows (the picked group's), in tab order, pinned ones first. */
   tabs: string[]
+  /** Every open repo, whatever its group. */
+  allTabs: string[]
+  groups: RepoGroup[]
+  /** The picked repo group, or null for all repos. */
+  activeGroup: string | null
+  onSwitchGroup: (name: string | null) => void
+  onCreateGroup: (name: string) => Promise<string | null>
+  onEditGroups: () => void
   pinned: string[]
   activeTab: string | null
   launchpadActive: boolean
@@ -71,7 +81,7 @@ function tabLabels(tabs: string[]): Map<string, string> {
 const DRAG_THRESHOLD = 5
 
 /**
- * GitKraken-style window title strip: open a repo, the Launchpad and
+ * GitKraken-style window title strip: the repo group switcher, open a repo, the Launchpad and
  * repository overview tabs, one tab
  * per open repo (pinned ones grouped on the left) and + for a new tab. The
  * strip's empty space drags the window on macOS; tabs take clicks.
@@ -83,6 +93,12 @@ const DRAG_THRESHOLD = 5
  */
 export default function TabBar({
   tabs,
+  allTabs,
+  groups,
+  activeGroup,
+  onSwitchGroup,
+  onCreateGroup,
+  onEditGroups,
   pinned,
   activeTab,
   launchpadActive,
@@ -267,6 +283,14 @@ export default function TabBar({
 
   return (
     <div className="tab-bar">
+      <GroupSwitcher
+        groups={groups}
+        activeGroup={activeGroup}
+        allTabs={allTabs}
+        onSwitch={onSwitchGroup}
+        onCreate={onCreateGroup}
+        onEdit={onEditGroups}
+      />
       <button
         className="tab-bar-button"
         onClick={onNewTab}

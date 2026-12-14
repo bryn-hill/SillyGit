@@ -3,6 +3,15 @@ export const IS_MAC = typeof navigator !== 'undefined' && navigator.platform.toL
 /** How the primary modifier is written in tooltips: "⌘" on macOS, "Ctrl+" elsewhere. */
 export const MOD = IS_MAC ? '⌘' : 'Ctrl+'
 
+/** How the repo group shortcuts' modifiers are written: "⌥⌘" on macOS, "Ctrl+Alt+" elsewhere. */
+export const GROUP_MOD = IS_MAC ? '⌥⌘' : 'Ctrl+Alt+'
+
+/** Option+Cmd on macOS, Ctrl+Alt elsewhere, with nothing else held: the repo group shortcuts. */
+export function isGroupChord(e: KeyboardEvent): boolean {
+  const primary = IS_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey
+  return primary && e.altKey && !e.shiftKey
+}
+
 /** Cmd on macOS, Ctrl elsewhere, with no other modifier except, optionally, Shift. */
 export function isPrimary(e: KeyboardEvent, shift = false): boolean {
   const primary = IS_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey

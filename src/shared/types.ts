@@ -428,6 +428,10 @@ export interface SavedSession {
   openTabs: string[]
   /** Which of openTabs are pinned. */
   pinnedTabs: string[]
+  /** The repo group the tab strip was showing, or null for all repos. */
+  activeGroup: string | null
+  /** The last active tab in each group ('' for all repos). */
+  groupTabs: Record<string, string>
   layout: Partial<SavedLayout>
 }
 
@@ -437,6 +441,10 @@ export interface SavedTabs {
   pinnedTabs: string[]
   /** The tab showing, or null when none is open. */
   activeTab: string | null
+  /** The repo group the tab strip shows, or null for all repos. */
+  activeGroup: string | null
+  /** The last active tab in each group ('' for all repos). */
+  groupTabs: Record<string, string>
 }
 
 /** A working-tree file loaded for the in-app editor. */

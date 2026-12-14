@@ -1,11 +1,12 @@
 import { useEffect, useEffectEvent } from 'react'
-import { ownsModifierKeys, isPrimary, isTyping } from '../lib/shortcuts'
+import { isGroupChord, ownsModifierKeys, isPrimary, isTyping } from '../lib/shortcuts'
 import { tabForDigit } from '../lib/tabs'
 
 /**
  * App-wide keyboard shortcuts: Cmd+K / Cmd+Shift+P for the palette, Cmd+F
  * search, Cmd+Z / Cmd+Shift+Z undo and redo, Cmd+O / Cmd+T open a repo,
- * Ctrl+Tab, Cmd+Shift+[ ] and Cmd+1…9 for tabs, Cmd+, for Settings and
+ * Ctrl+Tab, Cmd+Shift+[ ] and Cmd+1…9 for tabs, Option+Cmd+1…9 for repo
+ * groups (Option+Cmd+0 for all repos), Cmd+, for Settings and
  * Cmd+Shift+A to open the repo in the user's editor, Cmd+Shift+F / L / U to
  * fetch, pull and push, Cmd+B to switch branch, F1 or ? for help and Cmd+/
  * for the keyboard shortcuts.
@@ -18,7 +19,10 @@ export function useAppShortcuts(app: {
   paletteOpen: boolean
   repoOpen: boolean
   busy: boolean
+  /** The tabs in the strip, which Cmd+1…9 pick from. */
   tabs: string[]
+  /** Shows the nth repo group, or all repos for 0. */
+  switchGroup: (n: number) => void
   togglePalette: () => void
   focusSearch: () => void
   undo: () => void
@@ -92,6 +96,10 @@ export function useAppShortcuts(app: {
     } else if (isPrimary(e, true) && (e.code === 'BracketLeft' || e.code === 'BracketRight')) {
       e.preventDefault()
       app.cycleTab(e.code === 'BracketLeft' ? -1 : 1)
+    } else if (isGroupChord(e) && /^Digit[0-9]$/.test(e.code) && !isTyping(e.target)) {
+      // e.code, since Option changes the character the digit types.
+      e.preventDefault()
+      app.switchGroup(Number(e.code.slice(5)))
     } else if (isPrimary(e) && /^Digit[1-9]$/.test(e.code) && app.tabs.length > 0) {
       e.preventDefault()
       const target = tabForDigit(app.tabs, Number(e.code.slice(5)))
