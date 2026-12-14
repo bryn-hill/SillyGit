@@ -64,4 +64,10 @@ describe('RichText', () => {
     render(<RichText markdown="@bryn" html={'<p><a class="user-mention" href="https://github.com/bryn">@bryn</a></p>'} />)
     expect(screen.getByRole('link', { name: '@bryn' }).getAttribute('href')).toBe('https://github.com/bryn')
   })
+
+  it('renders hard line breaks and thematic breaks without crashing', () => {
+    const { container } = render(<RichText markdown="unused" html={'<p>line one<br>line two</p><hr>'} />)
+    expect(container.querySelectorAll('br')).toHaveLength(1)
+    expect(container.querySelectorAll('hr')).toHaveLength(1)
+  })
 })
