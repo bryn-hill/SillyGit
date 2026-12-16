@@ -87,7 +87,10 @@ export async function listAccounts(): Promise<ProviderAccount[]> {
   return (await readAccounts()).map(toPublic)
 }
 
-/** Checks the token with the service, then saves it encrypted. Replaces an earlier token for the same login. */
+/**
+ * Checks the token with the service, then saves it encrypted. Replaces an
+ * earlier token for the same login, and the account `input.replaces` names.
+ */
 export async function addAccount(input: NewAccountInput): Promise<ProviderAccount> {
   const problem = encryptionProblem()
   if (problem) throw new Error(problem)
@@ -132,6 +135,7 @@ export async function addAccount(input: NewAccountInput): Promise<ProviderAccoun
 
   const others = (await readAccounts()).filter(
     (a) =>
+      a.id !== input.replaces &&
       !(
         a.provider === provider &&
         a.host === host &&

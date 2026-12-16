@@ -229,6 +229,19 @@
   border-bottom: 1px solid var(--border);
 }
 
+/* A host turned down the token: the offer to put in a new one. */
+.sign-in-banner {
+  -webkit-app-region: no-drag;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: default;
+}
+
+.sign-in-banner .icon-button {
+  margin-left: auto;
+}
+
 .empty-state {
   flex: 1;
   display: flex;

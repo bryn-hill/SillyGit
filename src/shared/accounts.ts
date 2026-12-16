@@ -30,6 +30,12 @@ export interface NewAccountInput {
   /** Azure DevOps only: the organization, e.g. "contoso" from dev.azure.com/contoso. */
   organization?: string
   token: string
+  /**
+   * The id of an account this token takes over from, e.g. one whose token
+   * expired. It's removed even when the new token signs in as another login,
+   * so git doesn't go on sending the old token to the same host.
+   */
+  replaces?: string
 }
 
 export interface ProviderInfo {

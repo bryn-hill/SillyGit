@@ -36,7 +36,7 @@ export function useGitActions({
   prefillCommitMessage: (message: string) => void
 }) {
   const { repoPath, status, undoLabel, redoLabel, refresh } = repo
-  const { runGit, runGitThen, withBusy } = git
+  const { runGit, runGitThen, withBusy, fail } = git
   const [pullMode, setPullMode] = useState<PullMode>(loadPullMode)
   // "Stash…" while it's open, with the files it opened with picked (every change when null).
   const [stashPicker, setStashPicker] = useState<{ paths: string[] | null } | null>(null)
@@ -176,7 +176,7 @@ export function useGitActions({
           setNotice(`Didn’t push: ${remote}/${branch} has commits your branch doesn’t. Pull to bring them in first.`)
         }
       }
-      if (!res.ok) showError(res.error)
+      if (!res.ok) fail(res.error, () => push(options))
       else if (forced && !res.data.rejected) setNotice(`Force pushed to ${res.data.remote}/${res.data.branch}.`)
       await refresh(repoPath)
     })

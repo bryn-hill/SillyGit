@@ -25,6 +25,9 @@ import CloneDialog from './components/CloneDialog'
 import AddReposDialog from './components/AddReposDialog'
 import PublishRepoDialog from './components/PublishRepoDialog'
 import PushDialog from './components/PushDialog'
+import UpdateTokenDialog from './components/UpdateTokenDialog'
+import { authFailure, type AuthFailure } from '../../shared/authFailure'
+import { resetAvatars } from './lib/avatars'
 import { defaultPushTarget } from '../../shared/push'
 import { NO_SELF_UPDATE } from '../../shared/selfUpdate'
 import { NO_APP_UPDATE } from '../../shared/appUpdate'
@@ -68,6 +71,8 @@ export default function App(): JSX.Element {
   // showError is the state setter itself, so hooks can depend on it.
   const [error, showError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  // The host that turned down (or never got) a token, while the dialog for a new one is open.
+  const [signInFailure, setSignInFailure] = useState<AuthFailure | null>(null)
   const { askText, dialog: promptDialog } = usePrompt()
   const settings = useAppSettings(showError)
   const selfUpdate = useSelfUpdate()
@@ -295,6 +300,7 @@ export default function App(): JSX.Element {
         <StatusBanners
           error={error}
           onDismissError={() => showError(null)}
+          onFixSignIn={() => setSignInFailure(authFailure(error))}
           notice={notice}
           onDismissNotice={() => setNotice(null)}
           undoMessage={conflicts.undoMessage}
@@ -450,6 +456,21 @@ export default function App(): JSX.Element {
               dialogs.setShowSettings(true)
             }}
             onClose={() => dialogs.setShowPublish(false)}
+          />
+        )}
+        {signInFailure && (
+          <UpdateTokenDialog
+            failure={signInFailure}
+            canRetry={!!git.retryFor(error)}
+            onSaved={(account) => {
+              const retry = git.retryFor(error)
+              setSignInFailure(null)
+              showError(null)
+              resetAvatars()
+              if (retry) retry()
+              else setNotice(`Saved a new token for ${account.username} on ${account.host}. Try again now.`)
+            }}
+            onClose={() => setSignInFailure(null)}
           />
         )}
         {actions.pushTo && status?.branch && repo.remotes.length > 0 && (
