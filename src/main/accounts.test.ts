@@ -97,6 +97,26 @@ describe('addAccount', () => {
     expect(all.find((a) => a.account.username === 'ada')?.creds.token).toBe('ada-2')
   })
 
+  it('drops the account a new token replaces, even when it signs in as someone else', async () => {
+    const stale = await accounts.addAccount({ provider: 'github', host: 'github.com', token: 'ada-expired' })
+    await accounts.addAccount({ provider: 'gitlab', host: 'gitlab.com', token: 'ada-gitlab' })
+    await accounts.addAccount({ provider: 'github', host: 'github.com', token: 'grace-new', replaces: stale.id })
+    const list = await accounts.listAccounts()
+    expect(list.map((a) => `${a.provider}:${a.username}`)).toEqual(['gitlab:ada', 'github:grace'])
+    expect((await accounts.credentialsFor('github.com', 'github'))?.creds.token).toBe('grace-new')
+  })
+
+  it('keeps the old account when the replacement token is turned down', async () => {
+    const stale = await accounts.addAccount({ provider: 'github', host: 'github.com', token: 'ada-expired' })
+    env.verify = async () => {
+      throw new Error('401 Bad credentials')
+    }
+    await expect(
+      accounts.addAccount({ provider: 'github', host: 'github.com', token: 'typo', replaces: stale.id })
+    ).rejects.toThrow(/didn't accept the token/)
+    expect((await accounts.listAccounts()).map((a) => a.id)).toEqual([stale.id])
+  })
+
   it('keeps the avatar as a data URL, and carries on without one when it fails to download', async () => {
     env.verify = async () => verified('ada', { avatarUrl: 'https://img/ada' })
     expect((await accounts.addAccount({ provider: 'github', host: '', token: 't' })).avatar).toBe(

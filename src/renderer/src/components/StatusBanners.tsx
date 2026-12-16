@@ -1,8 +1,10 @@
 import type { ComponentProps, JSX } from 'react'
 import BisectBanner from './BisectBanner'
+import { authFailure } from '../../../shared/authFailure'
 
 /**
- * The error and notice banners under the toolbar (click to dismiss), the Undo
+ * The error and notice banners under the toolbar (click to dismiss), an offer
+ * to put in a new token when a host turns down the old one, the Undo
  * offer after a bulk conflict action, the Restore offer after a branch cleanup,
  * the bisect bar while a bisect is going, and a note when the repo uses Git
  * LFS but git-lfs isn't installed.
@@ -10,6 +12,7 @@ import BisectBanner from './BisectBanner'
 export default function StatusBanners({
   error,
   onDismissError,
+  onFixSignIn,
   notice,
   onDismissNotice,
   undoMessage,
@@ -25,6 +28,8 @@ export default function StatusBanners({
 }: {
   error: string | null
   onDismissError: () => void
+  /** Opens the dialog for a new token, when the error is a host turning down (or never getting) one. */
+  onFixSignIn: () => void
   notice: string | null
   onDismissNotice: () => void
   /** What Undo would undo, or null to offer nothing. */
@@ -41,10 +46,24 @@ export default function StatusBanners({
   onInstallLfs: () => void
   onDismissLfsMissing: () => void
 }): JSX.Element {
+  const signIn = authFailure(error)
   return (
     <>
       {bisect && <BisectBanner {...bisect} />}
-      {error && (
+      {error && signIn && (
+        <div className="error-banner sign-in-banner" role="alert" aria-label="Sign-in failed" title={error}>
+          {signIn.kind === 'missing'
+            ? `Git has no token to sign in to ${signIn.host} with.`
+            : `${signIn.host} didn’t accept your token. It has probably expired or been revoked.`}
+          <button className="link-button" onClick={onFixSignIn}>
+            {signIn.kind === 'missing' ? 'Add a token…' : 'Update token…'}
+          </button>
+          <button className="icon-button" title="Dismiss" aria-label="Dismiss" onClick={onDismissError}>
+            ✕
+          </button>
+        </div>
+      )}
+      {error && !signIn && (
         <div className="error-banner" role="alert" onClick={onDismissError}>
           {error}
         </div>
