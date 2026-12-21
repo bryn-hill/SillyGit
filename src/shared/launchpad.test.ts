@@ -30,18 +30,25 @@ describe('launchpadSections', () => {
     ])
   })
 
-  it('puts others’ pull requests in the picked group’s repos in their own section before Other', () => {
+  it('shows only pull requests in the picked group’s repos, with others’ titled after the group', () => {
     const sections = launchpadSections(prs, { name: 'Work', repos: ['/web'], colorVar: '--pink' })
     expect(sections.map((s) => [s.id, s.label, s.items.map((p) => p.number)])).toEqual([
-      ['readyToMerge', 'Ready to merge', [4]],
       ['needsMyReview', 'Needs my review', [2]],
-      ['group', 'Open pull requests in Work', [1]],
-      ['other', 'Other open pull requests', [3]]
+      ['group', 'Open pull requests in Work', [1]]
     ])
-    expect(sections[2].colorVar).toBe('--pink')
+    expect(sections[1].colorVar).toBe('--pink')
   })
 
-  it('leaves out a group section with nothing in it', () => {
-    expect(launchpadSections(prs, { name: 'Empty', repos: ['/none'], colorVar: '--red' }).map((s) => s.id)).not.toContain('group')
+  it('keeps every bucket for a group spanning several repos', () => {
+    const sections = launchpadSections(prs, { name: 'All', repos: ['/web', '/api'], colorVar: '--pink' })
+    expect(sections.map((s) => [s.id, s.items.map((p) => p.number)])).toEqual([
+      ['readyToMerge', [4]],
+      ['needsMyReview', [2]],
+      ['group', [1, 3]]
+    ])
+  })
+
+  it('shows nothing for a group whose repos have no open pull requests', () => {
+    expect(launchpadSections(prs, { name: 'Empty', repos: ['/none'], colorVar: '--red' })).toEqual([])
   })
 })

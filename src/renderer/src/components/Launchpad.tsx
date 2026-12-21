@@ -25,7 +25,7 @@ interface Props {
   repoPath: string | null
   /** Every repo open in a tab; their pull requests show alongside the workspace's. */
   openRepos?: string[]
-  /** The repo group picked in the tab bar: others' pull requests in its repos get their own section. */
+  /** The repo group picked in the tab bar: only pull requests in its repos are shown. */
   repoGroup?: { name: string; repos: string[]; colorVar: string } | null
   onClose: () => void
   onOpenTerminal: () => void
@@ -304,7 +304,10 @@ export default function Launchpad({
           </div>
         )}
         {!error && data && !data.connected && <UnavailableNotice data={data} onOpenTerminal={onOpenTerminal} />}
-        {!error && data?.connected && groups.length === 0 && issues.length === 0 && jiraIssues.length === 0 && (
+        {!error && data?.connected && groups.length === 0 && repoGroup && (
+          <div className="launchpad-notice">No open pull requests in {repoGroup.name}.</div>
+        )}
+        {!error && data?.connected && groups.length === 0 && !repoGroup && issues.length === 0 && jiraIssues.length === 0 && (
           <div className="launchpad-notice">You're all caught up — no open pull requests need your attention.</div>
         )}
         {!error &&
