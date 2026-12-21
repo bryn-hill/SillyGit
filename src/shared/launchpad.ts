@@ -54,31 +54,21 @@ export interface LaunchpadSection {
 }
 
 /**
- * Launchpad's sections in order: the buckets that need the user, then, when a
- * repo group is picked, everyone else's open pull requests in that group's
- * repos, then the rest under Other. Empty sections are left out.
+ * Launchpad's sections in order: the buckets that need the user, then the rest
+ * under Other. When a repo group is picked, only pull requests in that group's
+ * repos are shown, and everyone else's open ones there are titled after the
+ * group in place of Other. Empty sections are left out.
  */
 export function launchpadSections(
   prs: LaunchpadPullRequest[],
   group: { name: string; repos: string[]; colorVar: string } | null
 ): LaunchpadSection[] {
-  const inGroup = (pr: LaunchpadPullRequest): boolean => !!group && group.repos.includes(pr.repoPath)
-  const sections: LaunchpadSection[] = []
-  for (const bucket of LAUNCHPAD_BUCKET_ORDER) {
-    if (bucket === 'other' && group) {
-      sections.push({
-        id: 'group',
-        label: `Open pull requests in ${group.name}`,
-        colorVar: group.colorVar,
-        items: prs.filter((pr) => pr.bucket === 'other' && inGroup(pr))
-      })
-    }
-    sections.push({
-      id: bucket,
-      label: LAUNCHPAD_BUCKET_LABELS[bucket],
-      colorVar: LAUNCHPAD_BUCKET_COLOR_VAR[bucket],
-      items: prs.filter((pr) => pr.bucket === bucket && !(bucket === 'other' && inGroup(pr)))
-    })
-  }
+  const shown = group ? prs.filter((pr) => group.repos.includes(pr.repoPath)) : prs
+  const sections: LaunchpadSection[] = LAUNCHPAD_BUCKET_ORDER.map((bucket) => {
+    const items = shown.filter((pr) => pr.bucket === bucket)
+    if (bucket === 'other' && group)
+      return { id: 'group', label: `Open pull requests in ${group.name}`, colorVar: group.colorVar, items }
+    return { id: bucket, label: LAUNCHPAD_BUCKET_LABELS[bucket], colorVar: LAUNCHPAD_BUCKET_COLOR_VAR[bucket], items }
+  })
   return sections.filter((s) => s.items.length > 0)
 }
