@@ -13,7 +13,7 @@ const article: HelpArticle = {
     'integrations/accounts',
     'remotes-prs/repository-overview'
   ],
-  body: `Click the **Launchpad** tab at the left of the tab bar. It gathers pull requests from every repository you have open, sorted into groups such as **Needs my review**, **Ready to merge**, **Changes requested**, **Failing CI**, **Has conflicts** and **Waiting for review**. Open pull requests that aren't yours and don't ask for your review come last, under **Other open pull requests**. When a repo group is picked in the tab bar, the ones in that group's repos get their own section first, such as **Open pull requests in Work**.
+  body: `Click the **Launchpad** tab at the left of the tab bar. It gathers pull requests from every repository you have open, sorted into groups such as **Needs my review**, **Ready to merge**, **Changes requested**, **Failing CI**, **Has conflicts** and **Waiting for review**. Open pull requests that aren't yours and don't ask for your review come last, under **Other open pull requests**. When a repo group is picked in the tab bar, Launchpad shows only the pull requests in that group's repos, and **Other open pull requests** is titled after the group instead, such as **Open pull requests in Work**. Pick **All repos** to see every repository's pull requests again.
 
 Each card shows the title, branch, author, checks and size. From a card you can:
 
